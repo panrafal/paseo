@@ -1,11 +1,11 @@
 const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
 // Matches NIGHTLY_VERSION_SOURCE in scripts/release-version-utils.mjs.
 const nightlyVersionPattern = /^(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.([1-9]\d*)$/;
-// A fork stamps its own prerelease shape, e.g. 0.7.2-pr.76d. Every
-// Expo config read goes
-// through this file, so an unrecognised version breaks even
-// `expo export --platform web` — which the daemon's bundled web UI build runs.
-const forkVersionPattern = /^(\d+)\.(\d+)\.(\d+)-pr\.[0-9a-f]{3}$/;
+// A fork stamps its own prerelease shape, e.g. 0.7.2-FR07a. Upstream's pattern
+// knows only stable and -beta.N, and every Expo config read goes through this
+// file, so an unrecognised version breaks even `expo export --platform web` —
+// which the daemon's bundled web UI build runs.
+const forkVersionPattern = /^(\d+)\.(\d+)\.(\d+)-FR[0-9a-f]{3}$/;
 const stableIosBuildSlot = 999;
 const NIGHTLY_IOS_RESERVED_MINOR = 999;
 const NIGHTLY_IOS_APP_VERSION = "0.999.0";
