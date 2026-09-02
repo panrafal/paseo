@@ -2,15 +2,9 @@ name: Desktop Release
 # The Nightly workflow finds the build it dispatched by this name.
 run-name: ${{ github.event.inputs.nightly_version && format('Desktop Nightly {0}', github.event.inputs.nightly_version) || github.event_name == 'workflow_dispatch' && format('Desktop Release {0}', github.event.inputs.tag) || format('Desktop Release {0}', github.ref_name) }}
 
+# Disabled on the fork: upstream's automatic triggers are removed so pushes
+# and tags here never start a run. Still dispatchable by hand.
 on:
-  push:
-    tags:
-      - "v*"
-      - "!v*-nightly.*"
-      - "desktop-v*"
-      - "desktop-macos-v*"
-      - "desktop-linux-v*"
-      - "desktop-windows-v*"
   workflow_dispatch:
     inputs:
       tag:
