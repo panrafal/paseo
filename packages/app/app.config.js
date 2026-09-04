@@ -154,7 +154,7 @@ module.exports = ({ config } = {}) => {
 
   return {
     name: variant.name,
-    slug: "voice-mobile",
+    slug: "panrafal-paseo",
     version: appConfigVersion.version,
     orientation: "default",
     icon: "./assets/images/icon.png",
