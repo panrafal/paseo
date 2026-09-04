@@ -112,7 +112,7 @@ module.exports = ({ config } = {}) => {
   const appConfigVersion = getAppConfigVersion(config?.version ?? pkg.version);
   return {
     name: variant.name,
-    slug: "voice-mobile",
+    slug: "panrafal-paseo",
     version: appConfigVersion.version,
     orientation: "default",
     icon: "./assets/images/icon.png",
