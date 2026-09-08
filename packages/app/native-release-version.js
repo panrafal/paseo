@@ -1,10 +1,7 @@
 const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
 // Matches NIGHTLY_VERSION_SOURCE in scripts/release-version-utils.mjs.
 const nightlyVersionPattern = /^\d+\.\d+\.\d+-nightly\.\d{8}\.[1-9]\d*$/;
-// A fork stamps its own prerelease shape, e.g. 0.7.2-panrafal.7. Upstream's
-// pattern knows only stable and -beta.N, and every Expo config read goes
-// through this file, so an unrecognised version breaks even
-// `expo export --platform web` — which the daemon's bundled web UI build runs.
+// Fork builds stamp X.Y.Z-panrafal.N using the upstream version core.
 const forkVersionPattern = /^(\d+)\.(\d+)\.(\d+)-panrafal\.(\d+)$/;
 const stableIosBuildSlot = 999;
 const FDROID_ABI_VERSION_CODE_SUFFIXES = {
