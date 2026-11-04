@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "expo-router";
 import { useActionHandler, useActionRegistry } from "@/actions";
 import { getDisplayPlatform, useKeybindings } from "@/keyboard";
+import { useRouteHistory } from "@/navigation/route-history";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import { useSettingsCoversWorkspace } from "@/navigation/settings-presentation/covers-workspace";
 import {
@@ -33,6 +34,7 @@ export function useAppShellActions({
   const bindings = useKeybindings();
   const pathname = usePathname();
   const router = useRouter();
+  const navigateRouteHistory = useRouteHistory();
   const openProjectPicker = useOpenAddProject();
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
   // The workspace the last jump went to, ahead of the route catching up, so
@@ -47,6 +49,7 @@ export function useAppShellActions({
 
   const shell: AppShell = {
     pathname: () => pathname,
+    navigateRouteHistory,
     isMobile: () => isMobile,
     router: {
       push: (route) => router.push(route as Parameters<typeof router.push>[0]),
