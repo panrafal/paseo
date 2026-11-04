@@ -357,6 +357,8 @@ Claude's OAuth usage endpoint is undocumented. Extra-usage amounts are reported 
 units and displayed only for USD; the balance contract does not represent other currencies.
 Codex individual spending limits provide percentages, not dollar amounts.
 
+Cursor usage checks `CURSOR_ACCESS_TOKEN` and `CURSOR_TOKEN` before the desktop `state.vscdb` token and `cursor-agent`'s `~/.config/cursor/auth.json`.
+
 ---
 
 ## ACP Provider Checklist
