@@ -251,6 +251,12 @@ const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
     load: async () => (await import("./commands/schedule/index.js")).createScheduleCommand(),
   },
   {
+    name: "notify",
+    args: ["<message>"],
+    description: "Send a notification that opens an agent",
+    load: async () => (await import("./commands/notify.js")).createNotifyCommand(),
+  },
+  {
     name: "heartbeat",
     args: [],
     description: "Manage this agent's heartbeats",
