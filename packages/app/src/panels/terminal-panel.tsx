@@ -18,6 +18,7 @@ import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectory, useWorkspaceFields } from "@/stores/session-store-hooks";
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 
 type ListTerminalsPayload = ListTerminalsResponse["payload"];
 
@@ -77,15 +78,16 @@ function TerminalPanel() {
   }));
   const workspaceDirectory = workspaceFields?.workspaceDirectory || null;
   const isCompact = useIsCompactFormFactor();
+  const showFileExplorer = getWorkspaceSurfaceConfig().showFileExplorer;
   const handleOpenFileExplorer = useCallback(() => {
-    if (!workspaceDirectory) {
+    if (!showFileExplorer || !workspaceDirectory) {
       return;
     }
     showExplorerSidebar({
       isCompact,
       workspaceKey: buildWorkspaceTabPersistenceKey({ serverId, workspaceId }),
     });
-  }, [isCompact, serverId, workspaceId, workspaceDirectory]);
+  }, [isCompact, serverId, showFileExplorer, workspaceId, workspaceDirectory]);
   const handleOpenBrowserUrl = useCallback(
     (url: string) => openUrlInWorkspaceBrowser({ serverId, workspaceId, url }),
     [serverId, workspaceId],
