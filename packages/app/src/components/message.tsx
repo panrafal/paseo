@@ -1155,6 +1155,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         serverId={serverId}
         occurrenceKey={occurrenceKey}
         itemTimestampMs={phase === "complete" ? timestamp : undefined}
+        preventImageUpscaling
       />
       {fullMessageByteLength !== null ? (
         <Text
