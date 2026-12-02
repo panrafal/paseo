@@ -1,3 +1,4 @@
+import type { NotifyOptions, NotifyResponse } from "@getpaseo/protocol/notify";
 import {
   DiffStreamRouter,
   DiffSubscriptionError,
@@ -578,7 +579,7 @@ export class AgentProviderSwitchError extends Error {
 
 export interface AgentAttentionRequiredNotification {
   agentId: string;
-  reason: "finished" | "error" | "permission";
+  reason: "finished" | "error" | "permission" | "notify";
   timestamp: string;
   shouldNotify: boolean;
   notification?: AgentAttentionNotificationPayload;
@@ -7846,6 +7847,13 @@ export class DaemonClientCore {
       message,
       responseType: "capture_terminal_response",
       options: { skipQueue: true },
+    });
+  }
+
+  async notify(options: NotifyOptions): Promise<NotifyResponse["payload"]> {
+    return this.sendCorrelatedSessionRequest({
+      message: { type: "agent.notify.request", ...options },
+      responseType: "agent.notify.response",
     });
   }
 
