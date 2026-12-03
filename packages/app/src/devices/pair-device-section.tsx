@@ -49,6 +49,27 @@ function canOfferSetPassword(
   return permissions.includes("daemon.manage") && permissions.includes("access.manage");
 }
 
+function usePairingOfferDeadline(
+  offerExpiresInMs: number | null,
+  dataUpdatedAt: number,
+  refetchPairingOffer: () => Promise<unknown>,
+): number | null {
+  // Time the link with this clock: the host's clock may disagree, and a link that looks
+  // expired on arrival would otherwise be replaced in a loop.
+  const offerDeadlineMs = offerExpiresInMs === null ? null : dataUpdatedAt + offerExpiresInMs;
+  useEffect(() => {
+    if (offerDeadlineMs === null) return;
+    const timer = setTimeout(
+      () => {
+        void refetchPairingOffer();
+      },
+      Math.max(MIN_LINK_REFRESH_DELAY_MS, offerDeadlineMs - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [offerDeadlineMs, refetchPairingOffer]);
+  return offerDeadlineMs;
+}
+
 export interface PairDeviceSectionProps {
   serverId: string;
   onClose: () => void;
@@ -84,22 +105,11 @@ export function PairDeviceSection({ serverId, onClose, onOpenPassword }: PairDev
     staleTimeMs: 0,
     retry: 1,
   });
-  // Time the link with this clock: the host's clock may disagree, and a link that looks
-  // expired on arrival would otherwise be replaced in a loop.
-  const offerExpiresInMs = pairingQuery.data?.expiresInMs ?? null;
-  const offerDeadlineMs =
-    offerExpiresInMs === null ? null : pairingQuery.dataUpdatedAt + offerExpiresInMs;
-  const refetchPairingOffer = pairingQuery.refetch;
-  useEffect(() => {
-    if (offerDeadlineMs === null) return;
-    const timer = setTimeout(
-      () => {
-        void refetchPairingOffer();
-      },
-      Math.max(MIN_LINK_REFRESH_DELAY_MS, offerDeadlineMs - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [offerDeadlineMs, refetchPairingOffer]);
+  const offerDeadlineMs = usePairingOfferDeadline(
+    pairingQuery.data?.expiresInMs ?? null,
+    pairingQuery.dataUpdatedAt,
+    pairingQuery.refetch,
+  );
 
   const enableRelay = useMutation({
     mutationFn: async () => {
