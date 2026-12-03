@@ -221,6 +221,7 @@ import type {
   DaemonTransportFactory,
   WebSocketFactory,
 } from "./daemon-client-transport-types.js";
+import type { RelayAuthOptions } from "./daemon-client-relay-e2ee-transport.js";
 import { DaemonClientRuntimeMetrics } from "./daemon-client-runtime-metrics.js";
 import {
   normalizeListProviderModelsPayload,
@@ -389,7 +390,12 @@ export type {
   WebSocketLike,
 } from "./daemon-client-transport-types.js";
 
-export type { TerminalStreamEvent };
+export type { TerminalStreamEvent, RelayAuthOptions };
+export type {
+  RelayAuthFailureReason,
+  RelayAuthProof,
+  RelayDeviceCredential,
+} from "@getpaseo/relay/e2ee";
 
 export type ConnectionState =
   | { status: "idle" }
@@ -492,6 +498,7 @@ export interface DaemonClientConfig {
     minimumMode?: RelaySecurityMode;
     /** Called with the negotiated mode after each authenticated relay handshake. */
     onSecurityMode?: (mode: RelaySecurityMode) => void;
+    auth?: RelayAuthOptions;
   };
   reconnect?: {
     enabled?: boolean;
@@ -1816,6 +1823,7 @@ export class DaemonClientCore {
             if (mode === "protected") this.relaySecurityFloorValue = "protected";
             this.config.e2ee?.onSecurityMode?.(mode);
           },
+          auth: this.config.e2ee.auth,
         });
       }
       const transportUrl = this.resolveTransportUrlForAttempt();
