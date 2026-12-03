@@ -48,17 +48,18 @@ export function createRelayPasswordBinding(input: {
 
 export class RelayAuthenticator {
   private readonly store: RelayDeviceStore;
-  private readonly password: RelayPasswordBinding | null;
+  private readonly getPassword: () => RelayPasswordBinding | null;
   private readonly now: () => Date;
   private failures: number[] = [];
 
   constructor(options: {
     store: RelayDeviceStore;
-    password: RelayPasswordBinding | null;
+    password: RelayPasswordBinding | null | (() => RelayPasswordBinding | null);
     now?: () => Date;
   }) {
     this.store = options.store;
-    this.password = options.password;
+    const password = options.password;
+    this.getPassword = typeof password === "function" ? password : () => password;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -75,13 +76,14 @@ export class RelayAuthenticator {
       }
       return this.issueDevice({ label: frame.label ?? null, now });
     }
-    if (!this.password) return { ok: false, reason: "password_not_configured" };
+    const password = this.getPassword();
+    if (!password) return { ok: false, reason: "password_not_configured" };
     if (this.isRateLimited(now)) return { ok: false, reason: "rate_limited" };
     const valid = await isBearerTokenValidAsync({
-      password: this.password.hash,
+      password: password.hash,
       token: frame.password,
     });
-    if (!valid) return this.fail(now, "invalid_password");
+    if (!valid || password !== this.getPassword()) return this.fail(now, "invalid_password");
     if (frame.issueCredential === false) return { ok: true, deviceId: null };
     return this.issueDevice({ label: frame.label ?? null, now });
   }
@@ -108,19 +110,25 @@ export class RelayAuthenticator {
       return { ok: false, reason: "password_changed" };
     }
     await this.store.recordDeviceSeen({ id: device.id, now: input.now });
+    if (!this.matchesPassword(device.passwordFingerprint)) {
+      return { ok: false, reason: "password_changed" };
+    }
     return { ok: true, deviceId: device.id };
   }
 
   private matchesPassword(fingerprint: string | null): boolean {
-    return fingerprint === (this.password?.fingerprint ?? null);
+    return fingerprint === (this.getPassword()?.fingerprint ?? null);
   }
 
   private async issueDevice(input: { label: string | null; now: Date }): Promise<RelayAuthOutcome> {
     const { device, credential } = await this.store.createDevice({
       label: input.label,
-      passwordFingerprint: this.password?.fingerprint ?? null,
+      passwordFingerprint: this.getPassword()?.fingerprint ?? null,
       now: input.now,
     });
+    if (!this.matchesPassword(device.passwordFingerprint)) {
+      return { ok: false, reason: "password_changed" };
+    }
     return { ok: true, deviceId: device.id, credential };
   }
 
