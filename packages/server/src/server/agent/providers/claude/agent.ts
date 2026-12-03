@@ -13,6 +13,7 @@ import { LRUCache } from "lru-cache";
 import stripAnsi from "strip-ansi";
 import { createImportDescriptorScheduler } from "./import-descriptor-scheduler.js";
 import { bypassApprovesAsk } from "./bypass-approval.js";
+import { isSubAgentToolName } from "@getpaseo/protocol/tool-name-normalization";
 import {
   type AgentDefinition,
   type CanUseTool,
@@ -2431,7 +2432,7 @@ function readLegacyResultUsageTokens(usage: unknown): number | undefined {
 }
 
 function isClaudeSubagentToolName(name: string | undefined): boolean {
-  return name === "Task" || name === "Agent" || name === "Workflow";
+  return typeof name === "string" && isSubAgentToolName(name);
 }
 
 function readClaudeParentToolUseId(message: SDKMessage): string | null {
@@ -7347,7 +7348,8 @@ function readClaudeReplayTaskDeclaration(
   if (
     entryType !== "assistant" ||
     block?.type !== "tool_use" ||
-    (block.name !== "Task" && block.name !== "Agent") ||
+    typeof block.name !== "string" ||
+    !isClaudeSubagentToolName(block.name) ||
     typeof block.id !== "string"
   )
     return null;
