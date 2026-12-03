@@ -948,6 +948,11 @@ export const en = {
           pending: "Committing...",
           success: "Committed",
         },
+        commitAndPush: {
+          label: "Commit and push",
+          pending: "Committing and pushing...",
+          success: "Committed and pushed",
+        },
         pull: {
           label: "Pull",
           pending: "Pulling...",
@@ -962,6 +967,24 @@ export const en = {
           label: "Pull and push",
           pending: "Pulling and pushing...",
           success: "Pulled and pushed",
+        },
+        resetToUpstream: {
+          label: "Reset to origin",
+          pending: "Resetting...",
+          success: "Reset to origin",
+          confirmTitle: "Reset to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Resetting discards your local commits and any uncommitted changes, and makes this branch match its upstream.",
+          confirm: "Reset",
+        },
+        forcePush: {
+          label: "Force push to origin",
+          pending: "Force pushing...",
+          success: "Force pushed",
+          confirmTitle: "Force push to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Force pushing replaces the upstream branch with your local commits and removes the commits only it has. The push is refused if the upstream changed since the last fetch.",
+          confirm: "Force push",
         },
         viewPr: "View PR",
         viewPr_mr: "View MR",
@@ -1019,6 +1042,8 @@ export const en = {
           pullUpToDate: "Pull isn't available because this branch is already up to date",
           pushNoRemote:
             "Push isn't available here because this branch is not connected to a remote yet",
+          commitAndPushNoRemote:
+            "Commit and push isn't available here because this branch is not connected to a remote yet",
           pushBehind: "Push isn't available yet because there are newer changes to bring in first",
           pushNothing: "Push isn't available because there is nothing new to send",
           pushUpstreamGone:
@@ -1063,9 +1088,12 @@ export const en = {
         },
         toasts: {
           failedCommit: "Failed to commit",
+          failedCommitAndPush: "Failed to commit and push",
           failedPull: "Failed to pull",
           failedPush: "Failed to push",
           failedPullAndPush: "Failed to pull and push",
+          failedResetToUpstream: "Failed to reset to origin",
+          failedForcePush: "Failed to force push",
           failedCreatePr: "Failed to create PR",
           failedMergePr: "Failed to merge PR",
           failedEnableAutoMerge: "Failed to enable auto-merge",

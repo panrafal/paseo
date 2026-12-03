@@ -92,10 +92,16 @@ function createInput(
     behindBaseCount: 0,
     aheadOfOrigin: 0,
     behindOfOrigin: 0,
+    divergedSyncEnabled: true,
     shouldPromoteArchive: false,
     shipDefault: "pr",
     runtime: {
       commit: {
+        disabled: false,
+        status: "idle",
+        handler: () => undefined,
+      },
+      "commit-and-push": {
         disabled: false,
         status: "idle",
         handler: () => undefined,
@@ -111,6 +117,16 @@ function createInput(
         handler: () => undefined,
       },
       "pull-and-push": {
+        disabled: false,
+        status: "idle",
+        handler: () => undefined,
+      },
+      "reset-to-upstream": {
+        disabled: false,
+        status: "idle",
+        handler: () => undefined,
+      },
+      "force-push": {
         disabled: false,
         status: "idle",
         handler: () => undefined,
@@ -889,6 +905,90 @@ describe("git-actions-policy", () => {
     expect(action?.unavailableMessage).toBe(
       "Pull and push isn't available while you have local changes so commit or stash them first",
     );
+  });
+
+  it("offers commit and push alongside commit when only a push remote is available", () => {
+    const actions = buildGitActions(
+      createInput({ hasPushRemote: true, hasUncommittedChanges: true }),
+    );
+    const action = actions.secondary.find((entry) => entry.id === "commit-and-push");
+
+    expect(actions.primary?.id).toBe("commit");
+    expect(action).toBeDefined();
+    expect(action?.unavailableMessage).toBeUndefined();
+  });
+
+  it("omits commit and push when there is nothing to commit", () => {
+    const actions = buildGitActions(createInput({ hasRemote: true }));
+
+    expect(actions.secondary.some((action) => action.id === "commit-and-push")).toBe(false);
+  });
+
+  it.each([false, true])(
+    "explains why commit and push requires a push remote (has pull remote: %s)",
+    (hasPullRemote) => {
+      const actions = buildGitActions(createInput({ hasPullRemote, hasUncommittedChanges: true }));
+      const action = actions.secondary.find((entry) => entry.id === "commit-and-push");
+
+      expect(action?.unavailableMessage).toBe(
+        "Commit and push isn't available here because this branch is not connected to a remote yet",
+      );
+    },
+  );
+
+  it("offers reset and force push below pull and push when the branch has diverged", () => {
+    const actions = buildGitActions(
+      createInput({ hasRemote: true, aheadOfOrigin: 2, behindOfOrigin: 1 }),
+    );
+    const ids = actions.secondary.map((action) => action.id);
+
+    expect(ids.slice(ids.indexOf("pull"), ids.indexOf("force-push") + 1)).toEqual([
+      "pull",
+      "push",
+      "pull-and-push",
+      "reset-to-upstream",
+      "force-push",
+    ]);
+  });
+
+  it.each([
+    { aheadOfOrigin: 2, behindOfOrigin: 0 },
+    { aheadOfOrigin: 0, behindOfOrigin: 1 },
+  ])("omits reset and force push when the branch has not diverged (%o)", (counts) => {
+    const actions = buildGitActions(createInput({ hasRemote: true, ...counts }));
+    const ids = actions.secondary.map((action) => action.id);
+
+    expect(ids).not.toContain("reset-to-upstream");
+    expect(ids).not.toContain("force-push");
+  });
+
+  it("omits reset and force push when the host does not support them", () => {
+    const actions = buildGitActions(
+      createInput({
+        hasRemote: true,
+        aheadOfOrigin: 2,
+        behindOfOrigin: 1,
+        divergedSyncEnabled: false,
+      }),
+    );
+    const ids = actions.secondary.map((action) => action.id);
+
+    expect(ids).not.toContain("reset-to-upstream");
+    expect(ids).not.toContain("force-push");
+  });
+
+  it("offers only the diverged action whose remote is available", () => {
+    const pullOnly = buildGitActions(
+      createInput({ hasPullRemote: true, aheadOfOrigin: 2, behindOfOrigin: 1 }),
+    ).secondary.map((action) => action.id);
+    const pushOnly = buildGitActions(
+      createInput({ hasPushRemote: true, aheadOfOrigin: 2, behindOfOrigin: 1 }),
+    ).secondary.map((action) => action.id);
+
+    expect(pullOnly).toContain("reset-to-upstream");
+    expect(pullOnly).not.toContain("force-push");
+    expect(pushOnly).toContain("force-push");
+    expect(pushOnly).not.toContain("reset-to-upstream");
   });
 
   it("hides Git actions for a non-Git workspace", () => {
