@@ -38,6 +38,7 @@ import {
 /** What closing a tab needs from the app around it. */
 export interface WorkspaceTabClosePorts {
   confirm: (input: ConfirmDialogInput) => Promise<boolean>;
+  confirmTerminalClose: (input: ConfirmDialogInput) => Promise<boolean>;
   reportError: (message: string) => void;
   getClient: (
     serverId: string,
@@ -212,7 +213,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
     terminalId: string;
   }): Promise<boolean> {
     const { workspaceKey, serverId, tabId, terminalId } = input;
-    const confirmed = await ports.confirm({
+    const confirmed = await ports.confirmTerminalClose({
       title: i18n.t("workspace.tabs.confirmations.closeTerminalTitle"),
       message: i18n.t("workspace.tabs.confirmations.closeTerminalMessage"),
       confirmLabel: i18n.t("workspace.tabs.confirmations.close"),
