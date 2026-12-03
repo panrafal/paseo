@@ -42,6 +42,7 @@ import {
   NotGitRepoError,
   pullCurrentBranch,
   pushCurrentBranch,
+  resetCurrentBranchToUpstream,
   resolveBranchCheckout,
   resolveRepositoryDefaultBranch,
   parseWorktreeList,
@@ -1377,6 +1378,55 @@ const x = 1;
         aheadOfOrigin: 0,
         behindOfOrigin: 0,
       });
+    });
+
+    it("resets a diverged branch to its upstream, dropping local commits and changes", async () => {
+      const { cloneDir } = setupRemoteTrackingMain(repoDir, tempDir, "doras-mono");
+      pushRemoteCommits(cloneDir, 2);
+      commitFile(repoDir, "local.txt", "local\n", "local commit");
+      writeFileSync(join(repoDir, "file.txt"), "dirty\n");
+      execFileSync("git", ["fetch", "doras-mono"], { cwd: repoDir });
+
+      await resetCurrentBranchToUpstream(repoDir);
+
+      expect(headOf(repoDir)).toBe(headOf(cloneDir));
+      expect(await getCheckoutStatus(repoDir)).toMatchObject({
+        isDirty: false,
+        aheadOfOrigin: 0,
+        behindOfOrigin: 0,
+      });
+    });
+
+    it("force pushes a diverged branch over its upstream", async () => {
+      const { remoteDir, cloneDir } = setupRemoteTrackingMain(repoDir, tempDir, "doras-mono");
+      pushRemoteCommits(cloneDir, 2);
+      commitFile(repoDir, "local.txt", "local\n", "local commit");
+      execFileSync("git", ["fetch", "doras-mono"], { cwd: repoDir });
+
+      await expect(pushCurrentBranch(repoDir)).rejects.toThrow();
+      await pushCurrentBranch(repoDir, undefined, undefined, { forceWithLease: true });
+
+      expect(headOf(remoteDir, "refs/heads/main")).toBe(headOf(repoDir));
+      expect(await getCheckoutStatus(repoDir)).toMatchObject({
+        aheadOfOrigin: 0,
+        behindOfOrigin: 0,
+      });
+    });
+
+    it("refuses to force push when the upstream moved since the last fetch", async () => {
+      const { remoteDir, cloneDir } = setupRemoteTrackingMain(repoDir, tempDir, "doras-mono");
+      pushRemoteCommits(cloneDir, 1);
+      commitFile(repoDir, "local.txt", "local\n", "local commit");
+      execFileSync("git", ["fetch", "doras-mono"], { cwd: repoDir });
+      commitFile(cloneDir, "remote-late.txt", "remote\n", "remote commit after fetch");
+      execFileSync("git", ["push"], { cwd: cloneDir });
+      const remoteHead = headOf(remoteDir, "refs/heads/main");
+
+      await expect(
+        pushCurrentBranch(repoDir, undefined, undefined, { forceWithLease: true }),
+      ).rejects.toThrow();
+
+      expect(headOf(remoteDir, "refs/heads/main")).toBe(remoteHead);
     });
 
     // Git's default refuses this push. In a checkout that has origin Paseo has always made it,

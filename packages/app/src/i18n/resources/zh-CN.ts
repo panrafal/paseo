@@ -964,6 +964,24 @@ export const zhCN: TranslationResources = {
           pending: "正在 pull 并 push...",
           success: "已 pull 并 push",
         },
+        resetToUpstream: {
+          label: "重置到 origin",
+          pending: "正在重置...",
+          success: "已重置到 origin",
+          confirmTitle: "重置到 origin？",
+          confirmMessage:
+            "此分支和其 upstream 都有变更。重置会丢弃你的本地 commit 和所有未 commit 的变更，并使此分支与 upstream 一致。",
+          confirm: "重置",
+        },
+        forcePush: {
+          label: "强制 push 到 origin",
+          pending: "正在强制 push...",
+          success: "已强制 push",
+          confirmTitle: "强制 push 到 origin？",
+          confirmMessage:
+            "此分支和其 upstream 都有变更。强制 push 会用你的本地 commit 替换 upstream 分支，并移除只存在于 upstream 的 commit。如果 upstream 在上次 fetch 后有变化，push 会被拒绝。",
+          confirm: "强制 push",
+        },
         viewPr: "查看 PR",
         createPr: {
           label: "创建 PR",
@@ -1051,6 +1069,8 @@ export const zhCN: TranslationResources = {
           failedPull: "Pull 失败",
           failedPush: "Push 失败",
           failedPullAndPush: "Pull 并 push 失败",
+          failedResetToUpstream: "重置到 origin 失败",
+          failedForcePush: "强制 push 失败",
           failedCreatePr: "创建 PR 失败",
           failedMergePr: "Merge PR 失败",
           failedEnableAutoMerge: "启用 auto-merge 失败",

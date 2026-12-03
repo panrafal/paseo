@@ -972,6 +972,24 @@ export const ptBR: TranslationResources = {
           pending: "Fazendo pull e push...",
           success: "Pull e push concluídos",
         },
+        resetToUpstream: {
+          label: "Redefinir para origin",
+          pending: "Redefinindo...",
+          success: "Redefinido para origin",
+          confirmTitle: "Redefinir para origin?",
+          confirmMessage:
+            "Esta branch e o upstream mudaram. Redefinir descarta seus commits locais e as alterações não commitadas, e deixa a branch igual ao upstream.",
+          confirm: "Redefinir",
+        },
+        forcePush: {
+          label: "Forçar push para origin",
+          pending: "Forçando push...",
+          success: "Push forçado",
+          confirmTitle: "Forçar push para origin?",
+          confirmMessage:
+            "Esta branch e o upstream mudaram. O push forçado substitui a branch upstream pelos seus commits locais e remove os commits que só ela tem. O push é recusado se o upstream mudou desde o último fetch.",
+          confirm: "Forçar push",
+        },
         viewPr: "Ver PR",
         createPr: {
           label: "Criar PR",
@@ -1084,6 +1102,8 @@ export const ptBR: TranslationResources = {
           failedPull: "Falha ao fazer pull",
           failedPush: "Falha ao fazer push",
           failedPullAndPush: "Falha ao fazer pull e push",
+          failedResetToUpstream: "Falha ao redefinir para origin",
+          failedForcePush: "Falha ao forçar push",
           failedCreatePr: "Falha ao criar PR",
           failedMergePr: "Falha ao fazer merge da PR",
           failedEnableAutoMerge: "Falha ao ativar merge automático",

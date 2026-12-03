@@ -25,6 +25,7 @@ import {
 } from "@/git/policy";
 import { deriveMergeCapability } from "@/git/merge-capability";
 import type { CheckoutPrMergeMethod } from "@getpaseo/protocol/messages";
+import { confirmDialog } from "@/utils/confirm-dialog";
 import { openExternalUrl } from "@/utils/open-external-url";
 import { useToast } from "@/contexts/toast-context";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
@@ -213,6 +214,8 @@ interface UseGitActionsInput {
     pull: ReactElement;
     push: ReactElement;
     pullAndPush: ReactElement;
+    resetToUpstream: ReactElement;
+    forcePush: ReactElement;
     merge: ReactElement;
     mergeFromBase: ReactElement;
     archive: ReactElement;
@@ -408,6 +411,12 @@ export function useGitActions({
   const pullAndPushStatus = useCheckoutGitActionsStore((s) =>
     s.getStatus({ serverId, cwd, actionId: "pull-and-push" }),
   );
+  const resetToUpstreamStatus = useCheckoutGitActionsStore((s) =>
+    s.getStatus({ serverId, cwd, actionId: "reset-to-upstream" }),
+  );
+  const forcePushStatus = useCheckoutGitActionsStore((s) =>
+    s.getStatus({ serverId, cwd, actionId: "force-push" }),
+  );
   const prCreateStatus = useCheckoutGitActionsStore((s) =>
     s.getStatus({ serverId, cwd, actionId: "create-pr" }),
   );
@@ -448,6 +457,12 @@ export function useGitActions({
   const runPull = useCheckoutGitActionsStore((s) => s.pull);
   const runPush = useCheckoutGitActionsStore((s) => s.push);
   const runPullAndPush = useCheckoutGitActionsStore((s) => s.pullAndPush);
+  const runResetToUpstream = useCheckoutGitActionsStore((s) => s.resetToUpstream);
+  const runForcePush = useCheckoutGitActionsStore((s) => s.forcePush);
+  // COMPAT(checkoutDivergedSync): added in v0.19.0, remove gate after 2027-06-03.
+  const divergedSyncEnabled = useSessionStore(
+    (s) => s.sessions[serverId]?.serverInfo?.features?.checkoutDivergedSync === true,
+  );
   const runCreatePr = useCheckoutGitActionsStore((s) => s.createPr);
   const runMergePr = useCheckoutGitActionsStore((s) => s.mergePr);
   const runEnablePrAutoMerge = useCheckoutGitActionsStore((s) => s.enablePrAutoMerge);
@@ -530,6 +545,48 @@ export function useGitActions({
         toastActionError(err, t("workspace.git.actions.toasts.failedPullAndPush"));
       });
   }, [cwd, runPullAndPush, serverId, t, toastActionError, toastActionSuccess]);
+
+  const handleResetToUpstream = useCallback(() => {
+    void (async () => {
+      const confirmed = await confirmDialog({
+        title: t("workspace.git.actions.resetToUpstream.confirmTitle"),
+        message: t("workspace.git.actions.resetToUpstream.confirmMessage"),
+        confirmLabel: t("workspace.git.actions.resetToUpstream.confirm"),
+        cancelLabel: t("common.actions.cancel"),
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      try {
+        await runResetToUpstream({ serverId, cwd });
+        toastActionSuccess(t("workspace.git.actions.resetToUpstream.success"));
+      } catch (err) {
+        toastActionError(err, t("workspace.git.actions.toasts.failedResetToUpstream"));
+      }
+    })();
+  }, [cwd, runResetToUpstream, serverId, t, toastActionError, toastActionSuccess]);
+
+  const handleForcePush = useCallback(() => {
+    void (async () => {
+      const confirmed = await confirmDialog({
+        title: t("workspace.git.actions.forcePush.confirmTitle"),
+        message: t("workspace.git.actions.forcePush.confirmMessage"),
+        confirmLabel: t("workspace.git.actions.forcePush.confirm"),
+        cancelLabel: t("common.actions.cancel"),
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      try {
+        await runForcePush({ serverId, cwd });
+        toastActionSuccess(t("workspace.git.actions.forcePush.success"));
+      } catch (err) {
+        toastActionError(err, t("workspace.git.actions.toasts.failedForcePush"));
+      }
+    })();
+  }, [cwd, runForcePush, serverId, t, toastActionError, toastActionSuccess]);
 
   const handleCreatePr = useCallback(() => {
     void persistShipDefault("pr");
@@ -720,6 +777,7 @@ export function useGitActions({
       behindBaseCount,
       aheadOfOrigin,
       behindOfOrigin,
+      divergedSyncEnabled,
       shouldPromoteArchive,
       shipDefault,
       runtime: {
@@ -741,13 +799,18 @@ export function useGitActions({
           handler: handleCommitAndPush,
         },
         pull: {
-          disabled: isActionDisabled(actionsDisabled, pullStatus),
+          disabled: isActionDisabled(actionsDisabled, pullStatus, resetToUpstreamStatus),
           status: pullStatus,
           icon: icons.pull,
           handler: handlePull,
         },
         push: {
-          disabled: isActionDisabled(actionsDisabled, pushStatus, commitAndPushStatus),
+          disabled: isActionDisabled(
+            actionsDisabled,
+            pushStatus,
+            commitAndPushStatus,
+            forcePushStatus,
+          ),
           status: pushStatus,
           icon: icons.push,
           handler: handlePush,
@@ -757,6 +820,28 @@ export function useGitActions({
           status: pullAndPushStatus,
           icon: icons.pullAndPush,
           handler: handlePullAndPush,
+        },
+        "reset-to-upstream": {
+          disabled: isActionDisabled(
+            actionsDisabled,
+            resetToUpstreamStatus,
+            pullStatus,
+            forcePushStatus,
+          ),
+          status: resetToUpstreamStatus,
+          icon: icons.resetToUpstream,
+          handler: handleResetToUpstream,
+        },
+        "force-push": {
+          disabled: isActionDisabled(
+            actionsDisabled,
+            forcePushStatus,
+            pushStatus,
+            resetToUpstreamStatus,
+          ),
+          status: forcePushStatus,
+          icon: icons.forcePush,
+          handler: handleForcePush,
         },
         pr: {
           disabled: isActionDisabled(actionsDisabled, prCreateStatus),
@@ -850,6 +935,7 @@ export function useGitActions({
     hasUncommittedChanges,
     aheadOfOrigin,
     behindOfOrigin,
+    divergedSyncEnabled,
     shipDefault,
     baseRefLabel,
     shouldPromoteArchive,
@@ -859,6 +945,8 @@ export function useGitActions({
     pullStatus,
     pushStatus,
     pullAndPushStatus,
+    resetToUpstreamStatus,
+    forcePushStatus,
     prCreateStatus,
     mergePrStatuses.squash,
     mergePrStatuses.merge,
@@ -877,6 +965,8 @@ export function useGitActions({
     handlePull,
     handlePush,
     handlePullAndPush,
+    handleResetToUpstream,
+    handleForcePush,
     handlePrAction,
     handleMergePr,
     handleEnablePrAutoMerge,
@@ -975,6 +1065,18 @@ function getTranslatedGitActionLabels(
         label: t("workspace.git.actions.commitAndPush.label"),
         pendingLabel: t("workspace.git.actions.commitAndPush.pending"),
         successLabel: t("workspace.git.actions.commitAndPush.success"),
+      };
+    case "reset-to-upstream":
+      return {
+        label: t("workspace.git.actions.resetToUpstream.label"),
+        pendingLabel: t("workspace.git.actions.resetToUpstream.pending"),
+        successLabel: t("workspace.git.actions.resetToUpstream.success"),
+      };
+    case "force-push":
+      return {
+        label: t("workspace.git.actions.forcePush.label"),
+        pendingLabel: t("workspace.git.actions.forcePush.pending"),
+        successLabel: t("workspace.git.actions.forcePush.success"),
       };
     case "pull":
       return {

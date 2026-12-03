@@ -965,6 +965,24 @@ export const en = {
           pending: "Pulling and pushing...",
           success: "Pulled and pushed",
         },
+        resetToUpstream: {
+          label: "Reset to origin",
+          pending: "Resetting...",
+          success: "Reset to origin",
+          confirmTitle: "Reset to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Resetting discards your local commits and any uncommitted changes, and makes this branch match its upstream.",
+          confirm: "Reset",
+        },
+        forcePush: {
+          label: "Force push to origin",
+          pending: "Force pushing...",
+          success: "Force pushed",
+          confirmTitle: "Force push to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Force pushing replaces the upstream branch with your local commits and removes the commits only it has. The push is refused if the upstream changed since the last fetch.",
+          confirm: "Force push",
+        },
         viewPr: "View PR",
         viewPr_mr: "View MR",
         createPr: {
@@ -1071,6 +1089,8 @@ export const en = {
           failedPull: "Failed to pull",
           failedPush: "Failed to push",
           failedPullAndPush: "Failed to pull and push",
+          failedResetToUpstream: "Failed to reset to origin",
+          failedForcePush: "Failed to force push",
           failedCreatePr: "Failed to create PR",
           failedMergePr: "Failed to merge PR",
           failedEnableAutoMerge: "Failed to enable auto-merge",

@@ -972,6 +972,24 @@ export const ja: TranslationResources = {
           pending: "プルしてプッシュ中...",
           success: "プルしてプッシュしました",
         },
+        resetToUpstream: {
+          label: "origin にリセット",
+          pending: "リセット中...",
+          success: "origin にリセットしました",
+          confirmTitle: "origin にリセットしますか？",
+          confirmMessage:
+            "このブランチとアップストリームの両方に変更があります。リセットするとローカルのコミットと未コミットの変更が破棄され、このブランチはアップストリームと同じになります。",
+          confirm: "リセット",
+        },
+        forcePush: {
+          label: "origin に強制プッシュ",
+          pending: "強制プッシュ中...",
+          success: "強制プッシュしました",
+          confirmTitle: "origin に強制プッシュしますか？",
+          confirmMessage:
+            "このブランチとアップストリームの両方に変更があります。強制プッシュするとアップストリームのブランチがローカルのコミットで置き換えられ、アップストリームにしかないコミットは削除されます。前回のフェッチ以降にアップストリームが変更されている場合、プッシュは拒否されます。",
+          confirm: "強制プッシュ",
+        },
         viewPr: "PRを表示",
         createPr: {
           label: "PRを作成",
@@ -1074,6 +1092,8 @@ export const ja: TranslationResources = {
           failedPull: "プルに失敗しました",
           failedPush: "プッシュに失敗しました",
           failedPullAndPush: "プル＆プッシュに失敗しました",
+          failedResetToUpstream: "origin へのリセットに失敗しました",
+          failedForcePush: "強制プッシュに失敗しました",
           failedCreatePr: "PRの作成に失敗しました",
           failedMergePr: "PRのマージに失敗しました",
           failedEnableAutoMerge: "自動マージの有効化に失敗しました",

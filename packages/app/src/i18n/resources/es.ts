@@ -976,6 +976,24 @@ export const es: TranslationResources = {
           pending: "Tirando y empujando...",
           success: "Tirado y empujado",
         },
+        resetToUpstream: {
+          label: "Restablecer a origin",
+          pending: "Restableciendo...",
+          success: "Restablecido a origin",
+          confirmTitle: "¿Restablecer a origin?",
+          confirmMessage:
+            "Esta rama y su upstream han cambiado. Al restablecer se descartan tus commits locales y los cambios sin confirmar, y la rama queda igual que su upstream.",
+          confirm: "Restablecer",
+        },
+        forcePush: {
+          label: "Forzar push a origin",
+          pending: "Forzando push...",
+          success: "Push forzado",
+          confirmTitle: "¿Forzar push a origin?",
+          confirmMessage:
+            "Esta rama y su upstream han cambiado. El push forzado reemplaza la rama upstream con tus commits locales y elimina los commits que solo tiene ella. El push se rechaza si el upstream cambió desde el último fetch.",
+          confirm: "Forzar push",
+        },
         viewPr: "VerPR",
         createPr: {
           label: "CrearPR",
@@ -1094,6 +1112,8 @@ export const es: TranslationResources = {
           failedPull: "No se pudo tirar",
           failedPush: "No se pudo empujar",
           failedPullAndPush: "No se pudo tirar y empujar",
+          failedResetToUpstream: "No se pudo restablecer a origin",
+          failedForcePush: "No se pudo forzar el push",
           failedCreatePr: "No se pudo crearPR",
           failedMergePr: "No se pudo fusionarPR",
           failedEnableAutoMerge: "No se pudo habilitar la combinación automática",

@@ -968,6 +968,24 @@ export const ar: TranslationResources = {
           pending: "سحب و دفع...",
           success: "سحبت ودفعت",
         },
+        resetToUpstream: {
+          label: "إعادة التعيين إلى origin",
+          pending: "جارٍ إعادة التعيين...",
+          success: "تمت إعادة التعيين إلى origin",
+          confirmTitle: "إعادة التعيين إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. ستؤدي إعادة التعيين إلى حذف الالتزامات المحلية وأي تغييرات غير ملتزم بها، ويصبح هذا الفرع مطابقًا للفرع المتتبَّع.",
+          confirm: "إعادة التعيين",
+        },
+        forcePush: {
+          label: "دفع قسري إلى origin",
+          pending: "جارٍ الدفع القسري...",
+          success: "تم الدفع القسري",
+          confirmTitle: "دفع قسري إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. سيستبدل الدفع القسري الفرع المتتبَّع بالتزاماتك المحلية ويزيل الالتزامات الموجودة فيه فقط. يُرفض الدفع إذا تغيّر الفرع المتتبَّع منذ آخر جلب.",
+          confirm: "دفع قسري",
+        },
         viewPr: "عرض PR",
         createPr: {
           label: "إنشاء PR",
@@ -1060,6 +1078,8 @@ export const ar: TranslationResources = {
           failedPull: "فشل في السحب",
           failedPush: "فشل في الدفع",
           failedPullAndPush: "فشل في السحب والدفع",
+          failedResetToUpstream: "فشل في إعادة التعيين إلى origin",
+          failedForcePush: "فشل في الدفع القسري",
           failedCreatePr: "فشل في إنشاء PR",
           failedMergePr: "فشل دمج PR",
           failedEnableAutoMerge: "فشل في تمكين الدمج التلقائي",

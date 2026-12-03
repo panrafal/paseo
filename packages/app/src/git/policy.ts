@@ -16,6 +16,8 @@ export type GitActionId =
   | "pull"
   | "push"
   | "pull-and-push"
+  | "reset-to-upstream"
+  | "force-push"
   | "pr"
   | "merge-pr-squash"
   | "merge-pr-merge"
@@ -157,6 +159,8 @@ export interface BuildGitActionsInput extends SyncRemotes {
   behindBaseCount: number;
   aheadOfOrigin: number | null;
   behindOfOrigin: number | null;
+  /** The host can reset to the upstream and force push. */
+  divergedSyncEnabled: boolean;
   shouldPromoteArchive: boolean;
   shipDefault: "merge" | "pr";
   runtime: Record<GitActionId, GitActionRuntimeState>;
@@ -345,6 +349,30 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
     handler: input.runtime["pull-and-push"].handler,
   });
 
+  allActions.set("reset-to-upstream", {
+    id: "reset-to-upstream",
+    label: i18n.t("workspace.git.actions.resetToUpstream.label"),
+    pendingLabel: i18n.t("workspace.git.actions.resetToUpstream.pending"),
+    successLabel: i18n.t("workspace.git.actions.resetToUpstream.success"),
+    disabled: input.runtime["reset-to-upstream"].disabled,
+    status: input.runtime["reset-to-upstream"].status,
+    icon: input.runtime["reset-to-upstream"].icon,
+    startsGroup: false,
+    handler: input.runtime["reset-to-upstream"].handler,
+  });
+
+  allActions.set("force-push", {
+    id: "force-push",
+    label: i18n.t("workspace.git.actions.forcePush.label"),
+    pendingLabel: i18n.t("workspace.git.actions.forcePush.pending"),
+    successLabel: i18n.t("workspace.git.actions.forcePush.success"),
+    disabled: input.runtime["force-push"].disabled,
+    status: input.runtime["force-push"].status,
+    icon: input.runtime["force-push"].icon,
+    startsGroup: false,
+    handler: input.runtime["force-push"].handler,
+  });
+
   for (const model of PULL_REQUEST_ACTION_MODELS) {
     allActions.set(model.id, model.build(input));
   }
@@ -399,6 +427,12 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
     secondaryIds.push("commit-and-push");
   }
   secondaryIds.push(...REMOTE_ACTION_IDS);
+  if (canResetToUpstream(input)) {
+    secondaryIds.push("reset-to-upstream");
+  }
+  if (canForcePush(input)) {
+    secondaryIds.push("force-push");
+  }
   if (!input.isOnBaseBranch) {
     secondaryIds.push(...getFeatureActionIds(input));
   }
@@ -643,6 +677,24 @@ function canPull(input: BuildGitActionsInput): boolean {
 
 function canPush(input: BuildGitActionsInput): boolean {
   return input.hasPushRemote && hasPushableCommits(input) && (input.behindOfOrigin ?? 0) === 0;
+}
+
+/** The branch and its upstream each have commits the other lacks. */
+function hasDivergedFromUpstream(input: BuildGitActionsInput): boolean {
+  return (
+    input.divergedSyncEnabled &&
+    input.upstream === "tracked" &&
+    (input.aheadOfOrigin ?? 0) > 0 &&
+    (input.behindOfOrigin ?? 0) > 0
+  );
+}
+
+function canResetToUpstream(input: BuildGitActionsInput): boolean {
+  return input.hasPullRemote && hasDivergedFromUpstream(input);
+}
+
+function canForcePush(input: BuildGitActionsInput): boolean {
+  return input.hasPushRemote && hasDivergedFromUpstream(input);
 }
 
 function hasPushableCommits(input: BuildGitActionsInput): boolean {

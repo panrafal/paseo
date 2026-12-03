@@ -977,6 +977,24 @@ export const ru: TranslationResources = {
           pending: "Получение и отправка изменений...",
           success: "Изменения получены и отправлены",
         },
+        resetToUpstream: {
+          label: "Сбросить к origin",
+          pending: "Сброс...",
+          success: "Сброшено к origin",
+          confirmTitle: "Сбросить к origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Сброс удалит локальные коммиты и незакоммиченные изменения, и ветка станет такой же, как upstream.",
+          confirm: "Сбросить",
+        },
+        forcePush: {
+          label: "Принудительно отправить в origin",
+          pending: "Принудительная отправка...",
+          success: "Принудительно отправлено",
+          confirmTitle: "Принудительно отправить в origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Принудительная отправка заменит ветку upstream вашими локальными коммитами и удалит коммиты, которые есть только в ней. Отправка будет отклонена, если upstream изменился после последнего fetch.",
+          confirm: "Отправить принудительно",
+        },
         viewPr: "Посмотреть PR",
         createPr: {
           label: "Создать PR",
@@ -1079,6 +1097,8 @@ export const ru: TranslationResources = {
           failedPull: "Не удалось получить изменения",
           failedPush: "Не удалось отправить изменения",
           failedPullAndPush: "Не удалось получить и отправить изменения",
+          failedResetToUpstream: "Не удалось сбросить к origin",
+          failedForcePush: "Не удалось принудительно отправить",
           failedCreatePr: "Не удалось создать PR.",
           failedMergePr: "Не удалось выполнить слияние PR",
           failedEnableAutoMerge: "Не удалось включить автослияние",
