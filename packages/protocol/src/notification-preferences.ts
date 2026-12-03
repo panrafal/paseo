@@ -52,7 +52,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 };
 
 export type NotificationKind =
-  | { kind: "agent"; reason: "permission" | "error" | "finished" }
+  | { kind: "agent"; reason: "permission" | "error" | "finished" | "notify" }
   | { kind: "terminal"; reason: "needs_input" | "finished" }
   | { kind: "plugin"; pluginId: string };
 
@@ -141,6 +141,8 @@ export function shouldDeliverNotification(
   switch (target.kind) {
     case "agent":
       switch (target.reason) {
+        case "notify":
+          return true;
         case "permission":
           return prefs.events.agentPermission;
         case "error":

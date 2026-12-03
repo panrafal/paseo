@@ -1,3 +1,4 @@
+import { formatHostConnectionError } from "@/runtime/relay-auth";
 import {
   ArrowDown,
   ArrowUp,
@@ -214,6 +215,7 @@ function HostStatusBadges({ serverId }: { serverId: string }) {
 }
 
 export function HostConnectionError({ serverId }: { serverId: string }) {
+  const { t } = useTranslation();
   const isFocused = useIsFocused();
   useActiveRefusalHost(serverId, isFocused);
   const snapshot = useHostRuntimeSnapshot(serverId);
@@ -240,7 +242,7 @@ export function HostConnectionError({ serverId }: { serverId: string }) {
       <InlineAlert
         size="sm"
         variant="error"
-        title={connectionError}
+        title={formatHostConnectionError(connectionError, t)}
         testID="host-connection-error"
       />
     </View>

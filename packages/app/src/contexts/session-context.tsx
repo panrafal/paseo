@@ -17,7 +17,10 @@ import { requestTimelineReplacement } from "@/timeline/timeline-replacement";
 import { type ViewedTimelineOwner } from "@/timeline/viewed-timeline-sync";
 import type { SessionOutboundMessage } from "@getpaseo/protocol/messages";
 import { parseServerInfoStatusPayload } from "@getpaseo/protocol/messages";
-import type { AgentAttentionNotificationPayload } from "@getpaseo/protocol/agent-attention-notification";
+import type {
+  AgentAttentionNotificationPayload,
+  AgentAttentionReason,
+} from "@getpaseo/protocol/agent-attention-notification";
 import {
   deliverAgentAttentionOsNotification,
   deliverPluginOsNotification,
@@ -197,19 +200,27 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
   );
 
   const notifyAgentAttention = useCallback(
-    (params: {
+    ({ reason, ...params }: {
       agentId: string;
-      reason: "finished" | "error" | "permission";
+      reason: AgentAttentionReason;
       timestamp: string;
       notification?: AgentAttentionNotificationPayload;
     }) => {
+      const preferences = getCurrentNotificationPreferences(queryClient);
+      if (reason === "notify") {
+        if (preferences.enabled && params.notification) {
+          void sendOsNotification(params.notification);
+        }
+        return;
+      }
+
       deliverAgentAttentionOsNotification({
         serverId,
-        params,
+        params: { ...params, reason },
         appState: appStateRef.current,
         session: useSessionStore.getState().sessions[serverId],
         attentionNotified: attentionNotifiedRef.current,
-        preferences: getCurrentNotificationPreferences(queryClient),
+        preferences,
         sendNotification: sendOsNotification,
       });
     },

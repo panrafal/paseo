@@ -7,6 +7,7 @@ import { Link } from "lucide-react-native";
 import type { HostProfile } from "@/types/host-connection";
 import { useHosts, useHostMutations, type PasswordRequiredPairing } from "@/runtime/host-runtime";
 import { uriHostLabel } from "./direct-connection";
+import { formatHostConnectionError } from "@/runtime/relay-auth";
 import {
   AdaptiveModalSheet,
   AdaptiveTextInput,
@@ -186,7 +187,9 @@ function PairLinkModalContent({
           return;
         }
         const message =
-          error instanceof Error ? error.message : t("pairing.link.errors.unableToPair");
+          error instanceof Error
+            ? formatHostConnectionError(error.message, t)
+            : t("pairing.link.errors.unableToPair");
         setErrorMessage(message);
         if (!isMobile) {
           Alert.alert(t("pairing.link.alert.failedTitle"), message);
