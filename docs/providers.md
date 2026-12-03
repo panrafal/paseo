@@ -344,6 +344,8 @@ Claude's OAuth usage endpoint is undocumented. Extra-usage amounts are reported 
 units and displayed only for USD; the balance contract does not represent other currencies.
 Codex individual spending limits provide percentages, not dollar amounts.
 
+Cursor usage checks `CURSOR_ACCESS_TOKEN` and `CURSOR_TOKEN` before the desktop `state.vscdb` token and `cursor-agent`'s `~/.config/cursor/auth.json`.
+
 Account actions such as Codex banked resets use capability-gated controls. Confirm the selected reset, reuse its idempotency key on retry, and never automatically retry the POST. A timeout can arrive after the credit was spent, so invalidate pre-redemption usage reads even on failure. Keep reset-detail failures separate from quota-window availability, and honor the backend's per-credit plan eligibility.
 
 ---
