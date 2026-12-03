@@ -50,13 +50,14 @@ function canOfferSetPassword(
 }
 
 function usePairingOfferDeadline(
-  offerExpiresInMs: number | null,
+  offerExpiresInMs: number | null | undefined,
   dataUpdatedAt: number,
   refetchPairingOffer: () => Promise<unknown>,
 ): number | null {
   // Time the link with this clock: the host's clock may disagree, and a link that looks
   // expired on arrival would otherwise be replaced in a loop.
-  const offerDeadlineMs = offerExpiresInMs === null ? null : dataUpdatedAt + offerExpiresInMs;
+  const offerDeadlineMs =
+    typeof offerExpiresInMs === "number" ? dataUpdatedAt + offerExpiresInMs : null;
   useEffect(() => {
     if (offerDeadlineMs === null) return;
     const timer = setTimeout(
@@ -106,7 +107,7 @@ export function PairDeviceSection({ serverId, onClose, onOpenPassword }: PairDev
     retry: 1,
   });
   const offerDeadlineMs = usePairingOfferDeadline(
-    pairingQuery.data?.expiresInMs ?? null,
+    pairingQuery.data?.expiresInMs,
     pairingQuery.dataUpdatedAt,
     pairingQuery.refetch,
   );
