@@ -12,6 +12,8 @@ on:
       - "flake.lock"
       - "package.json"
       - "package-lock.json"
+      - "packages/app/**"
+      - "packages/expo-two-way-audio/**"
       - "packages/protocol/**"
       - "packages/client/**"
       - "packages/highlight/**"
