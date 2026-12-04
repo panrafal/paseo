@@ -1699,8 +1699,22 @@ projects.map((project) => <ProjectIcon key={project.key} project={project} size=
 | `project` | `ProjectRef` | Yes      | A ref from `useProjects()` or a workspace's `project` field. |
 | `size`    | `number`     | No       | Width and height. Defaults to 16, the sidebar's size.        |
 
-`ProjectIcon` is `undefined` on an app that predates it. Check `typeof ProjectIcon === "function"`
-before rendering it, and draw your own fallback otherwise.
+`HostIcon` draws a host's device glyph, the one in `appearance.icon`. Host glyphs are Paseo's own
+set, not Lucide names, so draw them with this component.
+
+```tsx
+<HostIcon hostId={host.serverId} size={12} />
+<HostIcon hostId={host.serverId} color={theme.colors.foregroundMuted} />
+```
+
+| Prop     | Type     | Required | Behavior                                                                   |
+| -------- | -------- | -------- | -------------------------------------------------------------------------- |
+| `hostId` | `string` | Yes      | The host's `serverId`. An unknown host renders nothing.                    |
+| `size`   | `number` | No       | Width and height. Defaults to 16.                                          |
+| `color`  | `string` | No       | Defaults to the host's color, or `foregroundMuted` when the host has none. |
+
+`ProjectIcon` and `HostIcon` are `undefined` on an app that predates them. Check
+`typeof HostIcon === "function"` before rendering one, and draw your own fallback otherwise.
 
 ## Timeline items
 
@@ -3265,13 +3279,30 @@ export function HostAgents({ theme }: Pick<PluginSurfaceProps, "theme">): ReactE
 ```
 
 `useHosts(): readonly PluginHostSummary[]` includes offline hosts and updates when hosts,
-labels, or statuses change.
+labels, statuses, or appearances change.
 
 | Summary field | Type or values                                               | Meaning                                                      |
 | ------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | `serverId`    | `string`                                                     | ID to pass to `getPaseoClient`.                              |
 | `label`       | `string`                                                     | Host's display name.                                         |
 | `status`      | `"idle"`, `"connecting"`, `"online"`, `"offline"`, `"error"` | Current app connection status. SDK calls require `"online"`. |
+| `appearance`  | `PluginHostAppearance`, or `undefined` on older apps         | How the host looks in the default sidebar. See below.        |
+
+`appearance` is resolved the way the default sidebar resolves a host badge, so a sidebar view can
+draw the same badge. It updates when the user changes the host's appearance in Settings and when
+the theme switches between light and dark.
+
+| Appearance field | Type or values                                        | Meaning                                                                                                                          |
+| ---------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `color`          | `"none"` or a `PluginIdentityColor`, such as `"teal"` | The host's color.                                                                                                                |
+| `foreground`     | `string` or `null`                                    | The color to paint the host's glyph and name in, for the current theme. `null` for `"none"`: use `theme.colors.foregroundMuted`. |
+| `tint`           | `string` or `null`                                    | A translucent ground in the host's color, for the current theme. `null` for `"none"`.                                            |
+| `icon`           | `PluginHostIconName`, such as `"laptop"` or `"cloud"` | The chosen glyph, else the one the host's machine kind suggests, else `"server"`. Draw it with [`HostIcon`](#render-an-icon).    |
+| `badgeDisplay`   | `"name"`, `"icon"` or `"hidden"`                      | The badge to show. The app's own local host defaults to `"hidden"`, every other host to `"name"`.                                |
+
+The default sidebar also hides every badge when it lists projects from one host only, and when
+the user turns host badges off in its display menu. Those are the sidebar's choices; apply your
+own.
 
 `getPaseoClient(serverId: string): PaseoApi` borrows the host's authenticated app connection.
 Call it in client entry code or callbacks; it opens no socket and does not require the plugin

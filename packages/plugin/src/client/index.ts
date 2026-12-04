@@ -119,11 +119,57 @@ export declare function useSettings<Schema extends ZodType>(
   definition: SettingsDefinition<Schema>,
 ): SettingsState<Schema>;
 
+/** The identity colors hosts, labels and generated project icons are drawn in. */
+export type PluginIdentityColor =
+  | "violet"
+  | "sky"
+  | "emerald"
+  | "orange"
+  | "pink"
+  | "indigo"
+  | "teal"
+  | "red"
+  | "amber"
+  | "blue";
+
+/** The device glyph of a host. Render it with `HostIcon` from `@getpaseo/plugin/client/ui`. */
+export type PluginHostIconName =
+  | "server"
+  | "laptop"
+  | "desktop"
+  | "mini"
+  | "workstation"
+  | "cloud"
+  | "container"
+  | "board"
+  | "terminal";
+
+/** How the user set a host to look, resolved the way the default sidebar draws its host badge. */
+export interface PluginHostAppearance {
+  readonly color: "none" | PluginIdentityColor;
+  /**
+   * The host color for a glyph or label on the sidebar, for the current color scheme. Null when
+   * `color` is "none"; use `theme.colors.foregroundMuted` then.
+   */
+  readonly foreground: string | null;
+  /** A translucent ground in the host color for the current color scheme. Null for "none". */
+  readonly tint: string | null;
+  /** The chosen glyph, else the one the host's machine kind suggests, else "server". */
+  readonly icon: PluginHostIconName;
+  /**
+   * The host's badge setting. "hidden" by default for the app's own local host and while the
+   * app is still finding out which host that is; "name" by default for every other host.
+   */
+  readonly badgeDisplay: "name" | "icon" | "hidden";
+}
+
 /** Configured app host, including hosts that are currently disconnected. */
 export interface PluginHostSummary {
   readonly serverId: string;
   readonly label: string;
   readonly status: "idle" | "connecting" | "online" | "offline" | "error";
+  /** Undefined on apps that predate host appearance for plugins. */
+  readonly appearance?: PluginHostAppearance;
 }
 /** Live configured hosts. Supplied by the app's client bundle loader. */
 export declare function useHosts(): readonly PluginHostSummary[];

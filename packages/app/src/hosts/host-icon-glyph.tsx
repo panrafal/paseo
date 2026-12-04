@@ -75,6 +75,7 @@ export function HostIconGlyph({
   densitySize,
   strokeWidth,
   style,
+  foreground,
 }: {
   icon?: HostIcon;
   color?: HostColor;
@@ -82,11 +83,15 @@ export function HostIconGlyph({
   densitySize?: DensityIconSize;
   strokeWidth?: number;
   style?: StyleProp<ViewStyle>;
+  /** Paints the glyph in this color instead of `color`'s, such as a plugin's own token. */
+  foreground?: string;
 }): ReactElement {
   const uniProps = densitySize
     ? DENSITY_HOST_ICON_MAPPINGS[densitySize][color]
     : HOST_ICON_MAPPINGS[color];
   const resolvedSize = densitySize ? undefined : size;
+  // A prop wins over its mapping, but an explicit undefined would win too, so pass it only when set.
+  const colorOverride = foreground === undefined ? null : { color: foreground };
   switch (icon) {
     case "laptop":
       return (
@@ -95,6 +100,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "desktop":
@@ -104,6 +110,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "mini":
@@ -113,6 +120,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "workstation":
@@ -122,6 +130,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "cloud":
@@ -131,6 +140,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "container":
@@ -140,6 +150,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "board":
@@ -149,6 +160,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "terminal":
@@ -158,6 +170,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "server":
@@ -167,6 +180,7 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
   }

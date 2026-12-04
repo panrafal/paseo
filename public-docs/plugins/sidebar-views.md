@@ -113,7 +113,9 @@ const selected = useWorkspace(ref, selector, equals);
 Without a selector, custom equality receives snapshots. With a selector, it receives selections.
 Existing workspace panels can continue passing a host-local string ID to `useWorkspace` and
 `useAgent`. Prefer refs for a view spanning hosts. `useHosts()` retains its existing
-`serverId`, `label` and connection `status` fields.
+`serverId`, `label` and connection `status` fields, and adds each host's resolved
+[`appearance`](reference.md#discover-hosts-and-target-another-host) for drawing host badges with
+`HostIcon`.
 
 Workspace snapshots include `project`, `pinnedAt`, `labels`, `metadata`, `background`, `branch`,
 `lastPromptAt`, `parentAgent` and `createdAt` (null on older hosts). `parentWorkspace` is the ref

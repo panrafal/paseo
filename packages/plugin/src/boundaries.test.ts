@@ -1124,3 +1124,45 @@ describe("project icon SDK boundary", () => {
     ).toEqual([]);
   });
 });
+
+describe("host appearance SDK boundary", () => {
+  it("types the resolved appearance as optional and draws host glyphs with HostIcon", () => {
+    expect(
+      typeErrors(`
+      import {
+        useHosts,
+        type PluginHostAppearance,
+        type PluginHostIconName,
+        type PluginIdentityColor,
+        type PluginSidebarViewProps,
+      } from "@getpaseo/plugin/client";
+      import { HostIcon, type HostIconProps } from "@getpaseo/plugin/client/ui";
+
+      function Badge({ theme, hostId }: { theme: PluginSidebarViewProps["theme"]; hostId: string }) {
+        const host = useHosts().find((candidate) => candidate.serverId === hostId);
+        if (!host) return null;
+        const appearance: PluginHostAppearance | undefined = host.appearance;
+        if (!appearance || appearance.badgeDisplay === "hidden") return null;
+        const color: string = appearance.foreground ?? theme.colors.foregroundMuted;
+        const tint: string | null = appearance.tint;
+        const icon: PluginHostIconName = appearance.icon;
+        const identity: "none" | PluginIdentityColor = appearance.color;
+        const props: HostIconProps = { hostId, size: 12, color };
+        void [tint, icon, identity];
+        // @ts-expect-error appearance is absent on older apps
+        const required: PluginHostAppearance = host.appearance;
+        void required;
+        return (
+          <>
+            <HostIcon {...props} />
+            <HostIcon hostId={hostId} />
+            {/* @ts-expect-error hostId is required */}
+            <HostIcon size={12} />
+          </>
+        );
+      }
+      void Badge;
+    `),
+    ).toEqual([]);
+  });
+});

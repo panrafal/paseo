@@ -1350,7 +1350,20 @@ projects.map((project) => <ProjectIcon key={project.key} project={project} size=
 | `project` | `ProjectRef` | 是       | 来自 `useProjects()` 或工作区 `project` 字段的引用。 |
 | `size`    | `number`     | 否       | 宽度和高度。默认为 16，即侧边栏的尺寸。              |
 
-在早于它的应用上，`ProjectIcon` 为 `undefined`。渲染前请检查 `typeof ProjectIcon === "function"`，否则绘制你自己的回退图标。
+`HostIcon` 绘制主机的设备图标，即 `appearance.icon` 中的图标。主机图标是 Paseo 自己的图标集，不是 Lucide 名称，因此请用这个组件绘制。
+
+```tsx
+<HostIcon hostId={host.serverId} size={12} />
+<HostIcon hostId={host.serverId} color={theme.colors.foregroundMuted} />
+```
+
+| 属性     | 类型     | 是否必填 | 行为                                                       |
+| -------- | -------- | -------- | ---------------------------------------------------------- |
+| `hostId` | `string` | 是       | 主机的 `serverId`。未知主机不渲染任何内容。                |
+| `size`   | `number` | 否       | 宽度和高度。默认为 16。                                    |
+| `color`  | `string` | 否       | 默认使用主机的颜色；主机没有颜色时使用 `foregroundMuted`。 |
+
+在早于它们的应用上，`ProjectIcon` 和 `HostIcon` 为 `undefined`。渲染前请检查 `typeof HostIcon === "function"`，否则绘制你自己的回退图标。
 
 ## 时间线条目 {#timeline-items}
 
@@ -2686,13 +2699,26 @@ export function HostAgents({ theme }: Pick<PluginSurfaceProps, "theme">): ReactE
 }
 ```
 
-`useHosts(): readonly PluginHostSummary[]` 包括离线的主机，并在主机、标签或状态变化时更新。
+`useHosts(): readonly PluginHostSummary[]` 包括离线的主机，并在主机、标签、状态或外观变化时更新。
 
-| 摘要字段   | 类型或取值                                                   | 含义                                          |
-| ---------- | ------------------------------------------------------------ | --------------------------------------------- |
-| `serverId` | `string`                                                     | 传给 `getPaseoClient` 的 ID。                 |
-| `label`    | `string`                                                     | 主机的显示名称。                              |
-| `status`   | `"idle"`、`"connecting"`、`"online"`、`"offline"`、`"error"` | 当前应用的连接状态。SDK 调用需要 `"online"`。 |
+| 摘要字段     | 类型或取值                                                   | 含义                                          |
+| ------------ | ------------------------------------------------------------ | --------------------------------------------- |
+| `serverId`   | `string`                                                     | 传给 `getPaseoClient` 的 ID。                 |
+| `label`      | `string`                                                     | 主机的显示名称。                              |
+| `status`     | `"idle"`、`"connecting"`、`"online"`、`"offline"`、`"error"` | 当前应用的连接状态。SDK 调用需要 `"online"`。 |
+| `appearance` | `PluginHostAppearance`，较旧的应用上为 `undefined`           | 主机在默认侧边栏中的外观。见下文。            |
+
+`appearance` 按默认侧边栏解析主机徽标的方式解析，因此侧边栏视图可以绘制同样的徽标。用户在设置中更改主机外观，或主题在浅色与深色之间切换时，它会更新。
+
+| 外观字段       | 类型或取值                                         | 含义                                                                                                     |
+| -------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `color`        | `"none"` 或 `PluginIdentityColor`，例如 `"teal"`   | 主机的颜色。                                                                                             |
+| `foreground`   | `string` 或 `null`                                 | 当前主题下绘制主机图标和名称的颜色。`"none"` 时为 `null`：请使用 `theme.colors.foregroundMuted`。        |
+| `tint`         | `string` 或 `null`                                 | 当前主题下主机颜色的半透明底色。`"none"` 时为 `null`。                                                   |
+| `icon`         | `PluginHostIconName`，例如 `"laptop"` 或 `"cloud"` | 用户选择的图标，否则为主机机器类型对应的图标，否则为 `"server"`。用 [`HostIcon`](#render-an-icon) 绘制。 |
+| `badgeDisplay` | `"name"`、`"icon"` 或 `"hidden"`                   | 要显示的徽标。应用自己的本地主机默认为 `"hidden"`，其他主机默认为 `"name"`。                             |
+
+默认侧边栏在只列出一台主机的项目时，以及用户在显示菜单中关闭主机徽标时，会隐藏所有徽标。这些是侧边栏自己的选择；请自行决定。
 
 `getPaseoClient(serverId: string): PaseoApi` 借用该主机已认证的应用连接。请在客户端入口代码或回调中
 调用它；它不会打开 socket，也不要求目标 daemon 上安装了该插件。在执行操作时再获取 API，以便使用当前的

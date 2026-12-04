@@ -413,7 +413,10 @@ Use plugin RPC for plugin-specific backend behavior that is not a normal Paseo o
 Host-targeted clients and discovery are owned by `packages/app/src/plugins/hosts`, with per-installation
 bindings supplied by the bundle loader. Bind the imperative getter to that installation; do not
 resolve ownership through a mutable current-plugin global. Keep observation ownership in this module
-and transport ownership in the app host runtime. See the [public host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
+and transport ownership in the app host runtime. Host summaries carry each host's appearance resolved
+for the current color scheme, so `plugins/hosts/appearance.ts` observes the local host, machine kinds and
+`activeColorScheme` (`appearance/color-scheme.tsx`), which a `withUnistyles` leaf keeps current because
+styles alone change without React. See the [public host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
 
 Each subprocess gets an exclusively owned `plugin:<id>` session. That identity is reserved from
 normal clients, never resumes another session, and is cleaned immediately on exit without reconnect

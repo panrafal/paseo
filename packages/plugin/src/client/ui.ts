@@ -74,6 +74,19 @@ export interface ProjectIconProps {
  * project the app does not know. Undefined on apps that predate it.
  */
 export declare const ProjectIcon: ComponentType<ProjectIconProps>;
+export interface HostIconProps {
+  /** A host's `serverId`, as `useHosts()` lists it. */
+  hostId: string;
+  /** Width and height. Defaults to 16. */
+  size?: number;
+  /** Defaults to the host's color, else Paseo's muted foreground when the host has none. */
+  color?: string;
+}
+/**
+ * Renders a host's device glyph, the one in `appearance.icon` of its `useHosts()` summary.
+ * Renders nothing for an unknown host. Undefined on apps that predate it.
+ */
+export declare const HostIcon: ComponentType<HostIconProps>;
 export declare const Modal: ModalComponent;
 export declare function useToast(): ToastApi;
 export interface StreamedTextProps extends Omit<TextProps, "children"> {

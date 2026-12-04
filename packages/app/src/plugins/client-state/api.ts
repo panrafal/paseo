@@ -9,6 +9,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import { markWorkspaceUnread } from "@/workspace/mark-unread";
 import { createPluginHosts } from "../hosts";
+import { appHostAppearance } from "../hosts/appearance";
 import type { InstalledPlugin } from "../types";
 import { createPluginClientStateSource } from "./source";
 
@@ -23,7 +24,7 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
   const cached = apis.get(plugin.lifetime.signal);
   if (cached) return cached;
   const state = createPluginClientStateSource();
-  const hosts = createPluginHosts(getHostRuntimeStore(), plugin.lifetime.signal);
+  const hosts = createPluginHosts(getHostRuntimeStore(), appHostAppearance, plugin.lifetime.signal);
   const paseo = createPluginReferenceApi({
     paseo: plugin.paseo,
     hostId: plugin.serverId,
