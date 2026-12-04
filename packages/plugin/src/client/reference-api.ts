@@ -40,18 +40,32 @@ export interface PluginPaseoApi extends PaseoApi {
 /** Host adapter; the installation retains its single API identity across every surface. */
 export function createPluginReferenceApi(input: {
   paseo: PaseoApi;
+  /** The installation's host, which owns string workspace ids. */
+  hostId: string;
   resolveHost(hostId: string): PaseoApi;
   readProject(ref: ProjectRef): PluginProjectSnapshot | null;
   navigation: PluginSidebarViewProps["navigation"];
+  /** The app's own mark-unread, which also leaves the workspace's open pane. */
+  markWorkspaceUnread(hostId: string, workspaceId: string): Promise<void>;
 }): PluginPaseoApi {
   const { paseo } = input;
   const workspaceRef = paseo.workspaces.ref;
   const agentRef = paseo.agents.ref;
   const terminalRef = paseo.terminals.ref;
+  // Viewing a workspace reads it, so marking the open one unread over the wire alone is undone
+  // at once. The app unfocuses its pane first.
+  function workspaceHandle(hostId: string, handle: PaseoWorkspaceHandle): PaseoWorkspaceHandle {
+    return Object.assign(handle, {
+      markUnread: () => input.markWorkspaceUnread(hostId, handle.id),
+    });
+  }
   function refWorkspace(workspace: string | PaseoWorkspace | WorkspaceRef) {
     if (typeof workspace !== "string" && "hostId" in workspace)
-      return input.resolveHost(workspace.hostId).workspaces.ref(workspace.id);
-    return workspaceRef(workspace);
+      return workspaceHandle(
+        workspace.hostId,
+        input.resolveHost(workspace.hostId).workspaces.ref(workspace.id),
+      );
+    return workspaceHandle(input.hostId, workspaceRef(workspace));
   }
   function refAgent(agent: string | PaseoAgent | AgentRef) {
     if (typeof agent !== "string" && "hostId" in agent)
