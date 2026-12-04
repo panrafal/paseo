@@ -2622,6 +2622,8 @@ function PullRequestAction({ theme }: PluginSurfaceProps) {
 
 返回的 API 涵盖项目、工作区、Agent、终端、Provider 和 daemon 配置。其方法请参阅 [SDK API 参考](/docs/sdk/reference)。这里刻意没有连接生命周期方法，因为连接由 Paseo 负责。
 
+通过 `paseo.workspaces.ref()` 得到的工作区句柄还能用 `markUnread()` 和 `markRead()` 将工作区标记为未读或已读，与默认侧边栏的行为一致。错误和功能检测见[通过引用执行操作](sidebar-views.md#act-on-a-ref)。
+
 如果要运行用户不需要看到的辅助任务，例如分类或摘要，请在已有工作区中把它创建为[后台 Agent](/docs/sdk/agents#run-a-helper-as-a-background-agent)。
 
 ### 发现主机并指定另一台主机 {#discover-hosts-and-target-another-host}

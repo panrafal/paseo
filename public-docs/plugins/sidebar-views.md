@@ -151,6 +151,8 @@ await paseo.workspaces.ref(workspaceRef).setLabel("Inbox", { assigned: false });
 await paseo.workspaces
   .ref(workspaceRef)
   .setMetadata({ issues: ["https://github.com/org/repo/issues/1"] });
+await paseo.workspaces.ref(workspaceRef).markUnread();
+await paseo.workspaces.ref(workspaceRef).markRead();
 paseo.projects.ref(projectRef).open();
 await paseo.projects.ref(projectRef).createWorkspace();
 paseo.terminals.ref(terminalRef).focus();
@@ -161,6 +163,13 @@ Workspace and agent handles retain their existing methods. Assigning a new label
 assigning an existing label keeps its color. The label-folder example adds the destination
 before removing the source, so a failed assignment preserves the original folder. It owns the
 move gesture and error display.
+
+`markUnread()` and `markRead()` are the default sidebar's mark unread and mark read actions.
+`markUnread()` marks the workspace's most recently finished agent and leaves the
+workspace's open pane first, so marking the workspace you are looking at sticks. It rejects when
+no finished agent is left to mark, and with `Update the host to mark workspaces unread.` on a host
+without the capability. `markRead()` clears the unread and failed marks. On an app that predates
+them, both methods are `undefined`; check `typeof handle.markUnread === "function"`.
 
 ## Keep layout choices on the device
 

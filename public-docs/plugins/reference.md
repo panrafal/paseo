@@ -3197,6 +3197,8 @@ function PullRequestAction({ theme }: PluginSurfaceProps) {
 
 The returned API covers projects, workspaces, agents, terminals, providers, and daemon config. See the [SDK API reference](/docs/sdk/reference) for its methods. Connection lifecycle methods are intentionally absent because Paseo owns the connection.
 
+A workspace handle from `paseo.workspaces.ref()` also marks the workspace unread or read with `markUnread()` and `markRead()`, the way the default sidebar does. See [act on a ref](sidebar-views.md#act-on-a-ref) for errors and feature detection.
+
 To run a helper the user shouldn't see, such as a classifier or summarizer, create it as a [background agent](/docs/sdk/agents#run-a-helper-as-a-background-agent) in an existing workspace.
 
 ### Discover hosts and target another host

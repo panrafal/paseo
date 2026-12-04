@@ -112,6 +112,8 @@ await paseo.workspaces.ref(workspaceRef).setLabel("Inbox", { assigned: false });
 await paseo.workspaces
   .ref(workspaceRef)
   .setMetadata({ issues: ["https://github.com/org/repo/issues/1"] });
+await paseo.workspaces.ref(workspaceRef).markUnread();
+await paseo.workspaces.ref(workspaceRef).markRead();
 paseo.projects.ref(projectRef).open();
 await paseo.projects.ref(projectRef).createWorkspace();
 paseo.terminals.ref(terminalRef).focus();
@@ -119,6 +121,8 @@ await paseo.terminals.ref(terminalRef).kill();
 ```
 
 工作区和 Agent 句柄保留现有方法。分配新标签会创建该标签；分配已有标签会保留其颜色。标签文件夹示例先添加目标标签，再移除源标签，因此分配失败时仍保留原文件夹。插件负责移动手势和错误显示。
+
+`markUnread()` 和 `markRead()` 就是默认侧边栏的标记为未读和标记为已读操作。`markUnread()` 标记工作区中最近完成的 Agent，并先离开该工作区已打开的窗格，因此标记你正在查看的工作区也会生效。没有可标记的已完成 Agent 时它会 reject；主机不支持该能力时，它以 `Update the host to mark workspaces unread.` reject。`markRead()` 清除未读和失败标记。在早于这两个方法的应用上，它们为 `undefined`；请检查 `typeof handle.markUnread === "function"`。
 
 ## 在设备上保存布局选择 {#keep-layout-choices-on-the-device}
 

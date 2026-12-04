@@ -758,6 +758,9 @@ describe("sidebar data SDK boundary", () => {
         void paseo.workspaces.ref(workspace).setLabel("Later", { assigned: true });
         void paseo.workspaces.ref(workspace).setMetadata({ issues: ["https://github.com/getpaseo/paseo/issues/1"], body: null });
         void paseo.workspaces.ref("old-id").setTitle("Title");
+        const unread: Promise<void> = paseo.workspaces.ref(workspace).markUnread();
+        const read: Promise<void> = paseo.workspaces.ref(workspace).markRead();
+        void [unread, read];
         if (projects[0]) { paseo.projects.ref(projects[0]).open(); void paseo.projects.ref(projects[0]).createWorkspace(); }
         if (terminals[0]) { paseo.terminals.ref(terminals[0]).focus(); void paseo.terminals.ref(terminals[0]).kill(); }
         void paseo.agents.ref(agent);
