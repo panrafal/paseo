@@ -780,6 +780,44 @@ describe("sidebar data SDK boundary", () => {
   });
 });
 
+describe("plugin theme SDK boundary", () => {
+  it("types the sidebar tokens and color scheme as optional additions", () => {
+    expect(
+      typeErrors(`
+      import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
+      import type { PluginTheme } from "@getpaseo/plugin";
+      function View({ theme }: PluginSidebarViewProps) {
+        const scheme: "light" | "dark" | undefined = theme.colorScheme;
+        const background: string = theme.colors.surfaceSidebar ?? theme.colors.surface0;
+        const selected: string = theme.colors.surfaceSidebarSelected ?? theme.colors.surface2;
+        const dots: (string | undefined)[] = [
+          theme.colors.statusDotRunning,
+          theme.colors.statusDotWarning,
+          theme.colors.statusDotDanger,
+          theme.colors.statusDotSuccess,
+          theme.colors.surfaceSidebarHover,
+          theme.colors.foregroundExtraMuted,
+          theme.colors.foregroundSidebarHover,
+          theme.colors.foregroundSidebarSelected,
+        ];
+        // @ts-expect-error older apps omit the sidebar tokens
+        const required: string = theme.colors.surfaceSidebar;
+        void [scheme, background, selected, dots, required];
+        return null;
+      }
+      const olderApp: PluginTheme = {
+        colors: {
+          surface0: "#000", surface1: "#000", surface2: "#000", border: "#000",
+          foreground: "#fff", foregroundMuted: "#fff", accent: "#fff", accentForeground: "#000",
+          statusSuccess: "#0f0", statusWarning: "#ff0", statusDanger: "#f00",
+        },
+      };
+      void [View, olderApp];
+    `),
+    ).toEqual([]);
+  });
+});
+
 describe("worktree manager SDK boundary", () => {
   it("types create, remove, and restore handlers with discriminated results and cleanup", () => {
     expect(

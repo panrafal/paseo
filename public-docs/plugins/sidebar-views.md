@@ -176,18 +176,29 @@ Render with React Native primitives. The SDK exports no sidebar-view rows, secti
 badges or drag helpers. The existing header/footer item kit is a separate surface.
 
 For a dense row use a minimum height of 28, horizontal padding of 12, a 12-point primary label
-with 16-point line height and an 11-point secondary label. Use these supplied tokens:
+with 16-point line height and an 11-point secondary label. Use these supplied tokens. A token
+with a fallback is `undefined` on an app that predates it; use the fallback there.
 
-| Row element                      | Theme token              |
-| -------------------------------- | ------------------------ |
-| Primary label                    | `colors.foreground`      |
-| Secondary label, section heading | `colors.foregroundMuted` |
-| Selected row fill                | `colors.surface2`        |
-| Separator                        | `colors.border`          |
-| Action or focus accent           | `colors.accent`          |
-| Success indicator                | `colors.statusSuccess`   |
-| Needs input indicator            | `colors.statusWarning`   |
-| Failure indicator                | `colors.statusDanger`    |
+| Row element                      | Theme token                        | Fallback                 |
+| -------------------------------- | ---------------------------------- | ------------------------ |
+| View background                  | `colors.surfaceSidebar`            | `colors.surface0`        |
+| Primary label                    | `colors.foreground`                | —                        |
+| Secondary label, section heading | `colors.foregroundMuted`           | —                        |
+| Count or timestamp               | `colors.foregroundExtraMuted`      | `colors.foregroundMuted` |
+| Hovered row fill                 | `colors.surfaceSidebarHover`       | `colors.surface1`        |
+| Selected row fill                | `colors.surfaceSidebarSelected`    | `colors.surface2`        |
+| Tertiary text on a hovered row   | `colors.foregroundSidebarHover`    | `colors.foregroundMuted` |
+| Tertiary text on a selected row  | `colors.foregroundSidebarSelected` | `colors.foregroundMuted` |
+| Separator                        | `colors.border`                    | —                        |
+| Action or focus accent           | `colors.accent`                    | —                        |
+| Running dot                      | `colors.statusDotRunning`          | `colors.accent`          |
+| Needs input dot                  | `colors.statusDotWarning`          | `colors.statusWarning`   |
+| Failure dot                      | `colors.statusDotDanger`           | `colors.statusDanger`    |
+| Finished, unseen dot             | `colors.statusDotSuccess`          | `colors.statusSuccess`   |
+
+The default sidebar maps a workspace's `indicator` to these dots: `running`, `needs_input`,
+`failed` and `attention` take the four dot tokens in that order, and `done` shows no dot.
+`theme.colorScheme` is `"light"` or `"dark"`.
 
 Give pressable rows an accessible label and show controls on touch layouts. The examples use
 only plugin-owned components and the tokens passed to the view.

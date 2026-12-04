@@ -1823,6 +1823,23 @@ Recreate styles when `theme` or `layout.compact` changes.
 
 Do not hardcode `#000`, `#fff`, or React Native's default text color. Primary copy uses `foreground`. Labels use `foregroundMuted`. Tighten padding when `layout.compact` is true.
 
+The theme also carries the tokens Paseo's own sidebar draws with. They are optional: an app that
+predates them leaves them `undefined`, so fall back to a required token.
+
+| Key                                      | Use it for                          | Fallback          |
+| ---------------------------------------- | ----------------------------------- | ----------------- |
+| `theme.colorScheme`                      | `"light"` or `"dark"`               | —                 |
+| `theme.colors.surfaceSidebar`            | Sidebar background                  | `surface0`        |
+| `theme.colors.surfaceSidebarHover`       | Hovered row fill                    | `surface1`        |
+| `theme.colors.surfaceSidebarSelected`    | Selected row fill                   | `surface2`        |
+| `theme.colors.foregroundExtraMuted`      | Tertiary text, such as a count      | `foregroundMuted` |
+| `theme.colors.foregroundSidebarHover`    | Tertiary text on a hovered row      | `foregroundMuted` |
+| `theme.colors.foregroundSidebarSelected` | Tertiary text on a selected row     | `foregroundMuted` |
+| `theme.colors.statusDotRunning`          | Status dot, indicator `running`     | `accent`          |
+| `theme.colors.statusDotWarning`          | Status dot, indicator `needs_input` | `statusWarning`   |
+| `theme.colors.statusDotDanger`           | Status dot, indicator `failed`      | `statusDanger`    |
+| `theme.colors.statusDotSuccess`          | Status dot, indicator `attention`   | `statusSuccess`   |
+
 Workspace and agent panels receive the same `theme`, `layout`, and optional `navigation` fields.
 
 ## Contribute a theme

@@ -1440,6 +1440,22 @@ daemon 会根据发起调用的插件会话写入 `pluginId`，并拒绝来自�
 
 不要写死 `#000`、`#fff` 或 React Native 的默认文字颜色。主要文字使用 `foreground`。标签使用 `foregroundMuted`。当 `layout.compact` 为 true 时，收紧内边距。
 
+主题还包含 Paseo 自带侧边栏使用的令牌。它们是可选的：早于这些令牌的应用会将其设为 `undefined`，请回退到一个必有的令牌。
+
+| 键                                       | 用于                               | 回退值            |
+| ---------------------------------------- | ---------------------------------- | ----------------- |
+| `theme.colorScheme`                      | `"light"` 或 `"dark"`              | —                 |
+| `theme.colors.surfaceSidebar`            | 侧边栏背景                         | `surface0`        |
+| `theme.colors.surfaceSidebarHover`       | 悬停行背景                         | `surface1`        |
+| `theme.colors.surfaceSidebarSelected`    | 选中行背景                         | `surface2`        |
+| `theme.colors.foregroundExtraMuted`      | 第三级文字，例如计数               | `foregroundMuted` |
+| `theme.colors.foregroundSidebarHover`    | 悬停行上的第三级文字               | `foregroundMuted` |
+| `theme.colors.foregroundSidebarSelected` | 选中行上的第三级文字               | `foregroundMuted` |
+| `theme.colors.statusDotRunning`          | 状态点，indicator 为 `running`     | `accent`          |
+| `theme.colors.statusDotWarning`          | 状态点，indicator 为 `needs_input` | `statusWarning`   |
+| `theme.colors.statusDotDanger`           | 状态点，indicator 为 `failed`      | `statusDanger`    |
+| `theme.colors.statusDotSuccess`          | 状态点，indicator 为 `attention`   | `statusSuccess`   |
+
 工作区面板和 Agent 面板接收同样的 `theme`、`layout` 以及可选的 `navigation` 字段。
 
 ## 贡献主题 {#contribute-a-theme}

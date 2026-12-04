@@ -128,17 +128,25 @@ await paseo.terminals.ref(terminalRef).kill();
 
 使用 React Native 原语绘制界面。SDK 不导出侧边栏视图的行、分区、列表、徽标或拖拽辅助组件。现有页眉和页脚组件包属于独立界面。
 
-紧凑行的最小高度为 28，水平内边距为 12；主标签字号为 12、行高为 16，次标签字号为 11。使用以下主题令牌：
+紧凑行的最小高度为 28，水平内边距为 12；主标签字号为 12、行高为 16，次标签字号为 11。使用以下主题令牌。带回退值的令牌在早于它的应用上为 `undefined`，此时使用回退值。
 
-| 行元素           | 主题令牌                 |
-| ---------------- | ------------------------ |
-| 主标签           | `colors.foreground`      |
-| 次标签、分区标题 | `colors.foregroundMuted` |
-| 选中行背景       | `colors.surface2`        |
-| 分隔线           | `colors.border`          |
-| 操作或焦点强调色 | `colors.accent`          |
-| 成功指示         | `colors.statusSuccess`   |
-| 需要输入指示     | `colors.statusWarning`   |
-| 失败指示         | `colors.statusDanger`    |
+| 行元素               | 主题令牌                           | 回退值                   |
+| -------------------- | ---------------------------------- | ------------------------ |
+| 视图背景             | `colors.surfaceSidebar`            | `colors.surface0`        |
+| 主标签               | `colors.foreground`                | —                        |
+| 次标签、分区标题     | `colors.foregroundMuted`           | —                        |
+| 计数或时间戳         | `colors.foregroundExtraMuted`      | `colors.foregroundMuted` |
+| 悬停行背景           | `colors.surfaceSidebarHover`       | `colors.surface1`        |
+| 选中行背景           | `colors.surfaceSidebarSelected`    | `colors.surface2`        |
+| 悬停行上的第三级文字 | `colors.foregroundSidebarHover`    | `colors.foregroundMuted` |
+| 选中行上的第三级文字 | `colors.foregroundSidebarSelected` | `colors.foregroundMuted` |
+| 分隔线               | `colors.border`                    | —                        |
+| 操作或焦点强调色     | `colors.accent`                    | —                        |
+| 运行中状态点         | `colors.statusDotRunning`          | `colors.accent`          |
+| 需要输入状态点       | `colors.statusDotWarning`          | `colors.statusWarning`   |
+| 失败状态点           | `colors.statusDotDanger`           | `colors.statusDanger`    |
+| 已完成未查看状态点   | `colors.statusDotSuccess`          | `colors.statusSuccess`   |
+
+默认侧边栏按工作区的 `indicator` 选择状态点：`running`、`needs_input`、`failed` 和 `attention` 依次使用上面四个状态点令牌，`done` 不显示状态点。`theme.colorScheme` 为 `"light"` 或 `"dark"`。
 
 为可点击行提供无障碍标签，并在触摸布局中显示操作控件。示例仅使用插件自己的组件和传给视图的主题令牌。
