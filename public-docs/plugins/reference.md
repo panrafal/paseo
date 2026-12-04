@@ -1111,6 +1111,10 @@ sidebar content region. It returns cleanup. The user selects one view in Setting
 registration does not activate it. See [Build a sidebar view](sidebar-views.md) for the props,
 ref-based queries and actions, device state and theme tokens.
 
+`useWorkspaceLabels(hostId?: string): readonly PluginWorkspaceLabel[]` from
+`@getpaseo/plugin/client` lists workspace labels with their colors for the current theme. See
+[query refs, read each row](sidebar-views.md#query-refs-read-each-row).
+
 ## Screens and sidebar items
 
 A screen is a full page of plugin UI. A sidebar item is a component Paseo renders in the sidebar

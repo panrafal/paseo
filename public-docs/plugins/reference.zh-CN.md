@@ -845,6 +845,8 @@ export default function contribute(client: PluginClientContext) {
 
 `addSidebarView({ id, title, description?, Component })` 注册可替换侧边栏内容区域的视图，并返回清理函数。用户在设置的侧边栏页面中选择视图；注册不会激活它。视图属性、基于引用的查询与操作、设备状态和主题令牌见[构建侧边栏视图](sidebar-views.md)。
 
+`@getpaseo/plugin/client` 中的 `useWorkspaceLabels(hostId?: string): readonly PluginWorkspaceLabel[]` 列出工作区标签及其在当前主题下的颜色。见[查询引用，逐行读取](sidebar-views.md#query-refs-read-each-row)。
+
 ## 界面和侧边栏项 {#screens-and-sidebar-items}
 
 界面是一整页的插件 UI。侧边栏项是 Paseo 在侧边栏顶部或底部渲染的组件；按下它时做什么由它决定。先注册界面，再注册一个打开它的项：

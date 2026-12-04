@@ -1166,3 +1166,37 @@ describe("host appearance SDK boundary", () => {
     ).toEqual([]);
   });
 });
+
+describe("workspace label catalog SDK boundary", () => {
+  it("lists labels with resolved colors for one host or every connected host", () => {
+    expect(
+      typeErrors(`
+      import {
+        useWorkspace,
+        useWorkspaceLabels,
+        type PluginIdentityColor,
+        type PluginWorkspaceLabel,
+        type WorkspaceRef,
+      } from "@getpaseo/plugin/client";
+
+      function Chips({ workspace }: { workspace: WorkspaceRef }) {
+        const names = useWorkspace(workspace, (item) => item.labels) ?? [];
+        const catalog: readonly PluginWorkspaceLabel[] = useWorkspaceLabels(workspace.hostId);
+        const everywhere = useWorkspaceLabels();
+        const first = everywhere[0];
+        if (first) {
+          const color: PluginIdentityColor = first.color;
+          const ink: string = first.foreground;
+          const ground: string = first.tint;
+          const host: string = first.hostId;
+          void [color, ink, ground, host];
+        }
+        // @ts-expect-error a host id is a string
+        useWorkspaceLabels(1);
+        return names.filter((name) => catalog.some((label) => label.name === name)).length;
+      }
+      void Chips;
+    `),
+    ).toEqual([]);
+  });
+});

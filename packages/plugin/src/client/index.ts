@@ -173,6 +173,24 @@ export interface PluginHostSummary {
 }
 /** Live configured hosts. Supplied by the app's client bundle loader. */
 export declare function useHosts(): readonly PluginHostSummary[];
+
+/** A label in a host's workspace label catalog, colored as the default sidebar draws its chip. */
+export interface PluginWorkspaceLabel {
+  readonly hostId: string;
+  readonly name: string;
+  readonly color: PluginIdentityColor;
+  /** The color of the label's name, for the current color scheme. */
+  readonly foreground: string;
+  /** The translucent ground of the label's chip, for the current color scheme. */
+  readonly tint: string;
+}
+/**
+ * Live workspace label catalogs: every connected host's, or one host's. A workspace snapshot's
+ * `labels` are names; look their colors up here on the workspace's own host, since two hosts
+ * can give one name different colors. Supplied by the app's client bundle loader; undefined on
+ * apps that predate it.
+ */
+export declare function useWorkspaceLabels(hostId?: string): readonly PluginWorkspaceLabel[];
 /** Borrow an online host's API under this installation's lifetime. */
 export declare function getPaseoClient(serverId: string): import("@getpaseo/client").PaseoApi;
 /** Open an absolute HTTP(S) URL using the client platform’s external opener. */

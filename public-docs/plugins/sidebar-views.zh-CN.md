@@ -80,6 +80,15 @@ const folders = useWorkspaces({
 
 `groupBy` 返回字符串、`{ key, title?, color? }` 或这些值组成的数组。分组结果包含 `key`、`title`、`color` 和 `items`。分组按排序后首次出现的顺序排列；重复的键使用第一个标题。返回空数组表示该项不属于任何分组。
 
+工作区快照只包含标签名称。`useWorkspaceLabels(hostId?)` 返回带颜色的标签目录，颜色按当前浅色或深色主题解析，与默认侧边栏绘制标签芯片的方式一致：`{ hostId, name, color, foreground, tint }`，其中 `foreground` 用于名称，`tint` 用于芯片底色。省略 `hostId` 时返回所有已连接主机的标签。两台主机可以给同一个名称设置不同颜色，因此请在工作区自己的主机上匹配标签。标签被添加、重命名、改色或删除，以及主题切换时，列表会更新。在早于它的应用上，它为 `undefined`。
+
+```tsx
+const labels = useWorkspaceLabels(workspace.hostId);
+const chips = workspace.labels.flatMap(
+  (name) => labels.find((label) => label.name.toLowerCase() === name.toLowerCase()) ?? [],
+);
+```
+
 引用序列不变时，数组对象保持不变。分组的元数据和项序列不变时，分组对象保持不变。工作区状态变化只更新对应行，不会重新渲染整个列表。分组变化会更新受影响的分组。查询对象和函数可以内联编写，无需自行管理订阅。
 
 实体钩子支持选择器和可选的相等比较函数：

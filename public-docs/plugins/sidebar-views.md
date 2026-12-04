@@ -97,6 +97,21 @@ comparator. Null fields sort last. Keep comparators cheap; they run when data ch
 `key`, `title`, `color` and `items`. Groups follow first appearance after sorting; duplicate keys
 use the first title. An empty array puts an item in no group.
 
+Workspace snapshots carry label names. `useWorkspaceLabels(hostId?)` returns the label catalogs
+with their colors, resolved for the current light or dark theme the way the default sidebar
+draws a label chip: `{ hostId, name, color, foreground, tint }`, with `foreground` for the name
+and `tint` for the chip's ground. Omit `hostId` for every connected host's labels. Two hosts can
+give one name different colors, so match a workspace's labels on its own host. The list updates
+when a label is added, renamed, recolored or removed, and when the theme switches. It is
+`undefined` on an app that predates it.
+
+```tsx
+const labels = useWorkspaceLabels(workspace.hostId);
+const chips = workspace.labels.flatMap(
+  (name) => labels.find((label) => label.name.toLowerCase() === name.toLowerCase()) ?? [],
+);
+```
+
 An unchanged ref sequence keeps its array identity. Groups keep their identity when their
 metadata and item sequence stay the same. A workspace status change updates that row without
 rendering the list again. A grouping change updates the affected groups. Inline query objects
