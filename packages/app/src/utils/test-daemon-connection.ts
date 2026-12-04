@@ -98,6 +98,24 @@ function pickBestReason(reason: string | null, lastError: string | null): string
   return "Unable to connect";
 }
 
+// COMPAT(legacyPasswordTransportError): added in v0.20.0, remove after 2027-06-03.
+function isIncorrectPasswordFailure(input: {
+  config: DaemonClientConfig;
+  reason: string | null;
+  lastError: string | null;
+}): boolean {
+  if (!input.config.password) {
+    return false;
+  }
+  const details = [input.reason, input.lastError].filter(Boolean).join("\n").toLowerCase();
+  return (
+    details.includes("401") ||
+    details.includes("4001") ||
+    details.includes("unauthorized") ||
+    details.includes("code 1006")
+  );
+}
+
 function deriveAuthFailureReason(
   rejection: DaemonHelloRejection | null,
 ): DaemonAuthFailureReason | null {
@@ -160,6 +178,14 @@ function resolveConnectionCredentials(
   };
 }
 
+function usesDesktopTransport(connection: HostConnection): boolean {
+  return (
+    connection.type === "directSocket" ||
+    connection.type === "directPipe" ||
+    connection.type === "directTcpBridge"
+  );
+}
+
 export async function buildClientConfig(
   connection: HostConnection,
   serverId?: string,
@@ -193,8 +219,7 @@ export async function buildClientConfig(
     ...(options.capabilities ? { capabilities: options.capabilities } : {}),
     ...(options.trace ? { trace: options.trace } : {}),
     createPluginClientBundleStore: options.createPluginClientBundleStore,
-    ...((connection.type === "directSocket" || connection.type === "directPipe") &&
-    desktopTransportFactory
+    ...(usesDesktopTransport(connection) && desktopTransportFactory
       ? { transportFactory: desktopTransportFactory }
       : {}),
   };
@@ -218,6 +243,16 @@ export async function buildClientConfig(
     });
   }
 
+  if (connection.type === "directTcpBridge") {
+    return {
+      ...base,
+      url: deps.buildDesktopTransportUrl({
+        transportType: "tcp",
+        endpoint: connection.endpoint,
+      }),
+    };
+  }
+
   if (connection.type === "directTcp") {
     return {
       ...base,
@@ -228,6 +263,10 @@ export async function buildClientConfig(
   if (!serverId) {
     throw new Error("serverId is required to probe a relay connection");
   }
+  const [{ createRelayAuthOptions }, { relayDeviceLabel }] = await Promise.all([
+    import("@/runtime/relay-auth"),
+    import("@/runtime/relay-device-label"),
+  ]);
 
   return {
     ...base,
@@ -240,6 +279,10 @@ export async function buildClientConfig(
       enabled: true,
       daemonPublicKeyB64: connection.daemonPublicKeyB64,
       ...(connection.minimumSecurityMode ? { minimumMode: connection.minimumSecurityMode } : {}),
+      auth: createRelayAuthOptions({
+        host: { serverId, daemonPublicKeyB64: connection.daemonPublicKeyB64 },
+        label: relayDeviceLabel(deps.resolveAppVersion()),
+      }),
     },
   };
 }
@@ -304,7 +347,9 @@ export function connectAndProbe(
           );
           const lastError = normalizeNonEmptyString(client.lastError);
           const legacyAuthFailure =
-            getDaemonAuthFailureReason(error) ?? client.authFailureReason ?? null;
+            getDaemonAuthFailureReason(error) ??
+            client.authFailureReason ??
+            (isIncorrectPasswordFailure({ config, reason, lastError }) ? "incorrect_password" : null);
           const helloRejection =
             getDaemonHelloRejection(error) ??
             client.helloRejection ??

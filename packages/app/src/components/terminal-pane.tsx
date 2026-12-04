@@ -120,6 +120,7 @@ interface TerminalPaneProps {
   onOpenFileExplorer: () => void;
   onOpenWorkspaceFile: (request: WorkspaceFileOpenRequest) => void;
   onOpenBrowserUrl?: (url: string) => void;
+  onOpenUrlInBrowserTab?: (url: string) => void;
 }
 
 const TERMINAL_REFIT_DELAYS_MS = [0, 48, 144, 320];
@@ -275,6 +276,7 @@ export function TerminalPane({
   onOpenFileExplorer,
   onOpenWorkspaceFile,
   onOpenBrowserUrl,
+  onOpenUrlInBrowserTab,
 }: TerminalPaneProps) {
   const { t } = useTranslation();
   const retainedPanelActive = useRetainedPanelActive();
@@ -1289,6 +1291,7 @@ export function TerminalPane({
             onResolveLocalFileLink={handleResolveLocalFileLink}
             onOpenLocalFileLink={handleOpenLocalFileLink}
             onOpenExternalUrl={handleOpenExternalUrl}
+            onOpenUrlInApp={onOpenUrlInBrowserTab}
             onPendingModifiersConsumed={handlePendingModifiersConsumed}
             pendingModifiers={modifiers}
             focusRequestToken={focusRequestToken}

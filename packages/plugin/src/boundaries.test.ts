@@ -758,6 +758,9 @@ describe("sidebar data SDK boundary", () => {
         void paseo.workspaces.ref(workspace).setLabel("Later", { assigned: true });
         void paseo.workspaces.ref(workspace).setMetadata({ issues: ["https://github.com/getpaseo/paseo/issues/1"], body: null });
         void paseo.workspaces.ref("old-id").setTitle("Title");
+        const unread: Promise<void> = paseo.workspaces.ref(workspace).markUnread();
+        const read: Promise<void> = paseo.workspaces.ref(workspace).markRead();
+        void [unread, read];
         if (projects[0]) { paseo.projects.ref(projects[0]).open(); void paseo.projects.ref(projects[0]).createWorkspace(); }
         if (terminals[0]) { paseo.terminals.ref(terminals[0]).focus(); void paseo.terminals.ref(terminals[0]).kill(); }
         void paseo.agents.ref(agent);
@@ -775,6 +778,44 @@ describe("sidebar data SDK boundary", () => {
         const query: Query<PluginWorkspaceSnapshot> = { hosts: [workspace.hostId], orderBy: ["name", "desc"] };
         return null;
       }
+    `),
+    ).toEqual([]);
+  });
+});
+
+describe("plugin theme SDK boundary", () => {
+  it("types the sidebar tokens and color scheme as optional additions", () => {
+    expect(
+      typeErrors(`
+      import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
+      import type { PluginTheme } from "@getpaseo/plugin";
+      function View({ theme }: PluginSidebarViewProps) {
+        const scheme: "light" | "dark" | undefined = theme.colorScheme;
+        const background: string = theme.colors.surfaceSidebar ?? theme.colors.surface0;
+        const selected: string = theme.colors.surfaceSidebarSelected ?? theme.colors.surface2;
+        const dots: (string | undefined)[] = [
+          theme.colors.statusDotRunning,
+          theme.colors.statusDotWarning,
+          theme.colors.statusDotDanger,
+          theme.colors.statusDotSuccess,
+          theme.colors.surfaceSidebarHover,
+          theme.colors.foregroundExtraMuted,
+          theme.colors.foregroundSidebarHover,
+          theme.colors.foregroundSidebarSelected,
+        ];
+        // @ts-expect-error older apps omit the sidebar tokens
+        const required: string = theme.colors.surfaceSidebar;
+        void [scheme, background, selected, dots, required];
+        return null;
+      }
+      const olderApp: PluginTheme = {
+        colors: {
+          surface0: "#000", surface1: "#000", surface2: "#000", border: "#000",
+          foreground: "#fff", foregroundMuted: "#fff", accent: "#fff", accentForeground: "#000",
+          statusSuccess: "#0f0", statusWarning: "#ff0", statusDanger: "#f00",
+        },
+      };
+      void [View, olderApp];
     `),
     ).toEqual([]);
   });
@@ -1052,6 +1093,109 @@ describe("provider icon SDK boundary", () => {
         client.addScreen({ id: "main", title: "Main", Component: Surface });
         return () => {};
       }
+    `),
+    ).toEqual([]);
+  });
+});
+
+describe("project icon SDK boundary", () => {
+  it("renders a project's icon from a project ref", () => {
+    expect(
+      typeErrors(`
+      import { useProjects, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
+      import { ProjectIcon, type ProjectIconProps } from "@getpaseo/plugin/client/ui";
+
+      function View(_props: PluginSidebarViewProps) {
+        const projects = useProjects();
+        const first: ProjectIconProps | null = projects[0] ? { project: projects[0], size: 20 } : null;
+        return (
+          <>
+            {projects.map((project) => <ProjectIcon key={project.key} project={project} />)}
+            {first ? <ProjectIcon {...first} /> : null}
+            {/* @ts-expect-error project is required */}
+            <ProjectIcon size={16} />
+            {/* @ts-expect-error a project ref, not an id */}
+            <ProjectIcon project="project-id" />
+          </>
+        );
+      }
+      void View;
+    `),
+    ).toEqual([]);
+  });
+});
+
+describe("host appearance SDK boundary", () => {
+  it("types the resolved appearance as optional and draws host glyphs with HostIcon", () => {
+    expect(
+      typeErrors(`
+      import {
+        useHosts,
+        type PluginHostAppearance,
+        type PluginHostIconName,
+        type PluginIdentityColor,
+        type PluginSidebarViewProps,
+      } from "@getpaseo/plugin/client";
+      import { HostIcon, type HostIconProps } from "@getpaseo/plugin/client/ui";
+
+      function Badge({ theme, hostId }: { theme: PluginSidebarViewProps["theme"]; hostId: string }) {
+        const host = useHosts().find((candidate) => candidate.serverId === hostId);
+        if (!host) return null;
+        const appearance: PluginHostAppearance | undefined = host.appearance;
+        if (!appearance || appearance.badgeDisplay === "hidden") return null;
+        const color: string = appearance.foreground ?? theme.colors.foregroundMuted;
+        const tint: string | null = appearance.tint;
+        const icon: PluginHostIconName = appearance.icon;
+        const identity: "none" | PluginIdentityColor = appearance.color;
+        const props: HostIconProps = { hostId, size: 12, color };
+        void [tint, icon, identity];
+        // @ts-expect-error appearance is absent on older apps
+        const required: PluginHostAppearance = host.appearance;
+        void required;
+        return (
+          <>
+            <HostIcon {...props} />
+            <HostIcon hostId={hostId} />
+            {/* @ts-expect-error hostId is required */}
+            <HostIcon size={12} />
+          </>
+        );
+      }
+      void Badge;
+    `),
+    ).toEqual([]);
+  });
+});
+
+describe("workspace label catalog SDK boundary", () => {
+  it("lists labels with resolved colors for one host or every connected host", () => {
+    expect(
+      typeErrors(`
+      import {
+        useWorkspace,
+        useWorkspaceLabels,
+        type PluginIdentityColor,
+        type PluginWorkspaceLabel,
+        type WorkspaceRef,
+      } from "@getpaseo/plugin/client";
+
+      function Chips({ workspace }: { workspace: WorkspaceRef }) {
+        const names = useWorkspace(workspace, (item) => item.labels) ?? [];
+        const catalog: readonly PluginWorkspaceLabel[] = useWorkspaceLabels(workspace.hostId);
+        const everywhere = useWorkspaceLabels();
+        const first = everywhere[0];
+        if (first) {
+          const color: PluginIdentityColor = first.color;
+          const ink: string = first.foreground;
+          const ground: string = first.tint;
+          const host: string = first.hostId;
+          void [color, ink, ground, host];
+        }
+        // @ts-expect-error a host id is a string
+        useWorkspaceLabels(1);
+        return names.filter((name) => catalog.some((label) => label.name === name)).length;
+      }
+      void Chips;
     `),
     ).toEqual([]);
   });

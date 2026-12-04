@@ -25,6 +25,7 @@ import {
 const RELAY_DOCS_URL = "https://paseo.sh/docs/security";
 export const CONNECTIVITY_DOCS_URL = "https://paseo.sh/docs/connectivity";
 const TAILSCALE_DOCS_URL = `${CONNECTIVITY_DOCS_URL}#tailscale`;
+const MIN_LINK_REFRESH_DELAY_MS = 5_000;
 const FLEX_ONE_STYLE = { flex: 1 } as const;
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedShieldCheck = withUnistyles(ShieldCheck);
@@ -46,6 +47,28 @@ function canOfferSetPassword(
   const permissions = serverInfo?.permissions;
   if (!permissions) return true;
   return permissions.includes("daemon.manage") && permissions.includes("access.manage");
+}
+
+function usePairingOfferDeadline(
+  offerExpiresInMs: number | null | undefined,
+  dataUpdatedAt: number,
+  refetchPairingOffer: () => Promise<unknown>,
+): number | null {
+  // Time the link with this clock: the host's clock may disagree, and a link that looks
+  // expired on arrival would otherwise be replaced in a loop.
+  const offerDeadlineMs =
+    typeof offerExpiresInMs === "number" ? dataUpdatedAt + offerExpiresInMs : null;
+  useEffect(() => {
+    if (offerDeadlineMs === null) return;
+    const timer = setTimeout(
+      () => {
+        void refetchPairingOffer();
+      },
+      Math.max(MIN_LINK_REFRESH_DELAY_MS, offerDeadlineMs - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [offerDeadlineMs, refetchPairingOffer]);
+  return offerDeadlineMs;
 }
 
 export interface PairDeviceSectionProps {
@@ -79,9 +102,15 @@ export function PairDeviceSection({ serverId, onClose, onOpenPassword }: PairDev
     },
     enabled: supportsPairingRpc && Boolean(client && isConnected),
     dataShape: "value",
-    staleTimeMs: 5 * 60 * 1000,
+    // Each link works once and expires, so never show a cached one.
+    staleTimeMs: 0,
     retry: 1,
   });
+  const offerDeadlineMs = usePairingOfferDeadline(
+    pairingQuery.data?.expiresInMs,
+    pairingQuery.dataUpdatedAt,
+    pairingQuery.refetch,
+  );
 
   const enableRelay = useMutation({
     mutationFn: async () => {
@@ -132,6 +161,8 @@ export function PairDeviceSection({ serverId, onClose, onOpenPassword }: PairDev
         isDisconnected={isDisconnected}
         error={pairingQuery.error}
         offer={pairingQuery.data}
+        offerDeadlineMs={offerDeadlineMs}
+        isRefreshingOffer={pairingQuery.isFetching}
         canConfigureRelay={canConfigureRelay}
         enablePending={enableRelay.isPending}
         enableError={enableRelay.error}
@@ -154,7 +185,9 @@ interface PairDeviceBodyProps {
   isPending: boolean;
   isDisconnected: boolean;
   error: Error | null;
-  offer: { relayEnabled: boolean; url: string } | undefined;
+  offer: { relayEnabled: boolean; url: string; expiresAt?: string | null } | undefined;
+  offerDeadlineMs: number | null;
+  isRefreshingOffer: boolean;
   canConfigureRelay: boolean;
   enablePending: boolean;
   enableError: Error | null;
@@ -267,7 +300,9 @@ function RelayHeroBadge() {
   );
 }
 
-function PairingOffer(props: PairDeviceBodyProps & { offer: { url: string } }) {
+function PairingOffer(
+  props: PairDeviceBodyProps & { offer: { url: string; expiresAt?: string | null } },
+) {
   const { t } = useTranslation();
   const inputRef = useRef<EditingTextInputHandle>(null);
   useEffect(() => inputRef.current?.replaceText(props.offer.url), [props.offer.url]);
@@ -292,7 +327,14 @@ function PairingOffer(props: PairDeviceBodyProps & { offer: { url: string } }) {
           {props.copied ? t("pairing.device.copied") : t("pairing.device.copy")}
         </Button>
       </View>
-      {props.passwordConfigured ? (
+      {props.offerDeadlineMs === null ? null : (
+        <LinkExpiry
+          deadlineMs={props.offerDeadlineMs}
+          isRefreshing={props.isRefreshingOffer}
+          onNewLink={props.onRetry}
+        />
+      )}
+      {props.passwordConfigured && !props.offer.expiresAt ? (
         <Alert
           size="sm"
           variant="info"
@@ -303,10 +345,14 @@ function PairingOffer(props: PairDeviceBodyProps & { offer: { url: string } }) {
         <Alert
           size="sm"
           variant="warning"
-          description={t("pairing.device.securityWarning")}
-          testID="pairing-no-password-alert"
+          description={
+            props.offer.expiresAt
+              ? t("pairing.device.oneTimeWarning")
+              : t("pairing.device.securityWarning")
+          }
+          testID={props.passwordConfigured ? undefined : "pairing-no-password-alert"}
         >
-          {props.canSetPassword && props.onOpenPassword ? (
+          {!props.passwordConfigured && props.canSetPassword && props.onOpenPassword ? (
             <Button
               variant="secondary"
               size="sm"
@@ -318,6 +364,40 @@ function PairingOffer(props: PairDeviceBodyProps & { offer: { url: string } }) {
           ) : null}
         </Alert>
       )}
+    </View>
+  );
+}
+
+function LinkExpiry({
+  deadlineMs,
+  isRefreshing,
+  onNewLink,
+}: {
+  deadlineMs: number;
+  isRefreshing: boolean;
+  onNewLink: () => void;
+}) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const secondsLeft = Math.max(0, Math.ceil((deadlineMs - now) / 1000));
+  const time = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  return (
+    <View style={styles.expiryRow}>
+      <Text style={styles.expiryText}>{t("pairing.device.expiresIn", { time })}</Text>
+      <Button
+        variant="outline"
+        size="sm"
+        leftIcon={RotateCw}
+        loading={isRefreshing}
+        disabled={isRefreshing}
+        onPress={onNewLink}
+      >
+        {t("pairing.device.newLink")}
+      </Button>
     </View>
   );
 }
@@ -427,6 +507,16 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
+  },
+  expiryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing[2],
+  },
+  expiryText: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.base,
   },
   inputWrapper: {
     flex: 1,

@@ -14,12 +14,13 @@ import {
   type WorkspaceBaseBranchService,
 } from "./session/workspace-base-branch/service.js";
 import type { WorkspaceBaseBranchSetRequest } from "@getpaseo/protocol/messages";
-
+import type { NotifyHandler } from "./notify.js";
 import { searchTimeline } from "./agent/chat-search/index.js";
 import type { BrowserToolsBroker } from "./browser-tools/broker.js";
 import { BrowserAutomationHostCapabilitySchema } from "@getpaseo/protocol/browser-automation/capabilities";
 import type {
   SessionEventSubscription,
+  CodexBankedResetOutcome,
   UsageReportEntry,
   ProviderUsage,
 } from "@getpaseo/protocol/messages";
@@ -31,6 +32,7 @@ import type {
   CreationSnapshot,
   AgentCreateRequest,
 } from "@getpaseo/protocol/messages";
+import { AGENT_TIMELINE_ERROR_CWD_MISSING } from "@getpaseo/protocol/messages";
 import { fingerprintRequest, type MessageReceipts } from "./message-receipts/index.js";
 import { startProviderSwitchTurn } from "./agent/provider-switch-turn.js";
 import { writeUploadedImage } from "./file-upload/index.js";
@@ -152,6 +154,7 @@ import {
   AgentManager,
   AgentProviderSwitchStartError,
   AgentRunCancellationError,
+  WorkingDirectoryMissingError,
 } from "./agent/agent-manager.js";
 import { buildTimelinePromptIndex } from "./agent/timeline-prompt-index.js";
 import { ProviderSnapshotManager } from "./agent/provider-snapshot-manager.js";
@@ -548,6 +551,7 @@ export interface SessionOptions {
   tunnelManager?: TunnelManager;
   sourceId?: string;
   routed?: boolean;
+  onNotify?: NotifyHandler;
   browserToolsBroker?: BrowserToolsBroker | null;
   clientId: string;
   permissions: readonly DaemonPermission[];
@@ -652,7 +656,15 @@ export interface SessionOptions {
       forceRefresh?: boolean;
       reportIds?: string[];
     }): Promise<UsageReportEntry[]>;
-    listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }>;
+    listLegacyUsage(options?: { forceRefresh?: boolean }): Promise<{
+      fetchedAt: string;
+      providers: ProviderUsage[];
+    }>;
+    supportsCodexBankedResets?(): boolean;
+    consumeCodexBankedReset?(input: {
+      creditId: string;
+      idempotencyKey: string;
+    }): Promise<CodexBankedResetOutcome>;
   };
   orchestrationSkills?: import("./orchestration-skills/index.js").OrchestrationSkills;
   mcpBaseUrl?: string | null;
@@ -1012,7 +1024,10 @@ export class Session {
   private readonly createAgentLifecycleDispatch: CreateAgentLifecycleDispatch;
   private readonly creationService: Pick<CreationService, "create" | "subscribe">;
 
+  private readonly onNotify: NotifyHandler | undefined;
+
   constructor(options: SessionOptions) {
+    this.onNotify = options.onNotify;
     const {
       clientId,
       permissions,
@@ -3698,6 +3713,8 @@ export class Session {
         return this.checkoutSession.handleRefreshRequest(msg);
       case "checkout.discard_changes.request":
         return this.checkoutSession.handleCheckoutDiscardChangesRequest(msg);
+      case "checkout.reset_to_upstream.request":
+        return this.checkoutSession.handleCheckoutResetToUpstreamRequest(msg);
       case "checkout_pr_create_request":
         return this.checkoutSession.handleCheckoutPrCreateRequest(msg);
       case "checkout_pr_merge_request":
@@ -3786,6 +3803,8 @@ export class Session {
     switch (msg.type) {
       case "workspace.label.list.request":
         return this.handleWorkspaceLabelList(msg);
+      case "workspace.label.create.request":
+        return this.handleWorkspaceLabelCreate(msg);
       case "workspace.label.assignment.set.request":
         return this.handleWorkspaceLabelAssignment(msg);
       case "workspace.label.update.request":
@@ -3875,6 +3894,8 @@ export class Session {
         return this.providerCatalogSession.handleCheckProviderUpdatesRequest(msg);
       case "provider.installation.update.request":
         return this.providerCatalogSession.handleUpdateProviderRequest(msg);
+      case "provider.codex.consume_banked_reset.request":
+        return this.usageSession.handleCodexBankedResetConsumeRequest(msg);
       case "provider.usage.list.request":
         return this.usageSession.handleLegacyList(msg);
       case "usage.list_reports.request":
@@ -3930,6 +3951,10 @@ export class Session {
 
   private async dispatchMiscMessage(msg: SessionInboundMessage): Promise<void> {
     switch (msg.type) {
+      case "agent.notify.request":
+        if (!this.onNotify) throw new Error("Notifications are unavailable");
+        this.emit({ type: "agent.notify.response", payload: await this.onNotify(msg) });
+        return;
       case "list_commands_request":
         await this.handleListCommandsRequest(msg);
         return;
@@ -7891,6 +7916,20 @@ export class Session {
     }
   }
 
+  private async handleWorkspaceLabelCreate(
+    request: Extract<SessionInboundMessage, { type: "workspace.label.create.request" }>,
+  ): Promise<void> {
+    try {
+      const label = await this.requireWorkspaceLabels().create(request.label);
+      this.emit({
+        type: "workspace.label.create.response",
+        payload: { requestId: request.requestId, label },
+      });
+    } catch (error) {
+      this.emitWorkspaceLabelError(request, error);
+    }
+  }
+
   private async handleWorkspaceLabelAssignment(
     request: Extract<SessionInboundMessage, { type: "workspace.label.assignment.set.request" }>,
   ): Promise<void> {
@@ -9388,10 +9427,21 @@ export class Session {
         this.emit(response);
       }
     } catch (error) {
-      this.sessionLogger.error(
-        { err: error, agentId: msg.agentId },
-        "Failed to handle fetch_agent_timeline_request",
-      );
+      // An agent whose worktree was removed cannot be resumed to read history.
+      // That is expected for archived work, and retrying never fixes it, so it
+      // is reported without a stack and tagged so clients stop asking.
+      const cwdMissing = error instanceof WorkingDirectoryMissingError;
+      if (cwdMissing) {
+        this.sessionLogger.warn(
+          { agentId: msg.agentId, cwd: error.cwd },
+          "Timeline unavailable: agent working directory no longer exists",
+        );
+      } else {
+        this.sessionLogger.error(
+          { err: error, agentId: msg.agentId },
+          "Failed to handle fetch_agent_timeline_request",
+        );
+      }
       this.emitForSource(
         {
           type: "fetch_agent_timeline_response",
@@ -9413,6 +9463,7 @@ export class Session {
             ...(msg.mergeWindow === true ? { mergeWindow: true } : {}),
             entries: [],
             error: error instanceof Error ? error.message : String(error),
+            ...(cwdMissing ? { errorCode: AGENT_TIMELINE_ERROR_CWD_MISSING } : {}),
           },
         },
         source,
