@@ -19,6 +19,7 @@ import type {
   TextProps,
 } from "react-native";
 import type { PluginIconProps } from "../icons.js";
+import type { ProjectRef } from "../refs.js";
 import type { PluginIcon, PluginProviderIconProps } from "./contracts.js";
 
 export interface ModalProps {
@@ -62,6 +63,17 @@ export type IconProps = Partial<PluginIconProps> &
 export declare const Icon: ComponentType<IconProps>;
 /** Renders Paseo's icon for a built-in, catalog, or plugin-provided agent provider. */
 export declare const ProviderIcon: ComponentType<PluginProviderIconProps>;
+export interface ProjectIconProps {
+  project: ProjectRef;
+  /** Width and height. Defaults to 16, the default sidebar's size. */
+  size?: number;
+}
+/**
+ * Renders a project's icon as the default sidebar does: the image found in its repository or
+ * chosen by the user, else a colored rounded square with its initial. Renders nothing for a
+ * project the app does not know. Undefined on apps that predate it.
+ */
+export declare const ProjectIcon: ComponentType<ProjectIconProps>;
 export declare const Modal: ModalComponent;
 export declare function useToast(): ToastApi;
 export interface StreamedTextProps extends Omit<TextProps, "children"> {

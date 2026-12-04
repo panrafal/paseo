@@ -1685,6 +1685,23 @@ when rendering across hosts, such as in a sidebar view.
 
 Unknown providers render Paseo's standard provider fallback.
 
+`ProjectIcon` renders a project's icon the way the default sidebar does: the image Paseo found in
+the repository or the one the user chose, else a colored rounded square with the project's
+initial. It renders nothing for a project the app does not know.
+
+```tsx
+const projects = useProjects();
+projects.map((project) => <ProjectIcon key={project.key} project={project} size={16} />);
+```
+
+| Prop      | Type         | Required | Behavior                                                     |
+| --------- | ------------ | -------- | ------------------------------------------------------------ |
+| `project` | `ProjectRef` | Yes      | A ref from `useProjects()` or a workspace's `project` field. |
+| `size`    | `number`     | No       | Width and height. Defaults to 16, the sidebar's size.        |
+
+`ProjectIcon` is `undefined` on an app that predates it. Check `typeof ProjectIcon === "function"`
+before rendering it, and draw your own fallback otherwise.
+
 ## Timeline items
 
 A plugin can replace an agent timeline entry with its own data and React Native renderer. Both

@@ -264,6 +264,9 @@ plugin surface. `ProviderIcon` resolves a built-in, catalog, or host-scoped plug
 defaulting to the installation's host when `hostId` is omitted; unknown providers render the
 standard provider fallback. `PluginCatalogSync` hydrates the host's provider snapshot before
 installing client contributions so `ProviderIcon` resolves plugin SVGs on initial render.
+`ProjectIcon` reads icons through the app's query client, not the installation's, so the
+sidebar and plugins share one icon cache; its fallback color comes from
+`resolveHostProjectViewKey`, which must agree with the sidebar's project view key.
 Its controlled modal keeps presentation metadata on `<Modal title="…" icon={…}>` and body UI in
 `<Modal.Content>`. Body layout, sheet-aware scrolling, and clipboard actions follow the
 [host UI contract](../public-docs/plugins/reference.md#host-ui).

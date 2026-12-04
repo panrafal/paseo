@@ -1097,3 +1097,30 @@ describe("provider icon SDK boundary", () => {
     ).toEqual([]);
   });
 });
+
+describe("project icon SDK boundary", () => {
+  it("renders a project's icon from a project ref", () => {
+    expect(
+      typeErrors(`
+      import { useProjects, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
+      import { ProjectIcon, type ProjectIconProps } from "@getpaseo/plugin/client/ui";
+
+      function View(_props: PluginSidebarViewProps) {
+        const projects = useProjects();
+        const first: ProjectIconProps | null = projects[0] ? { project: projects[0], size: 20 } : null;
+        return (
+          <>
+            {projects.map((project) => <ProjectIcon key={project.key} project={project} />)}
+            {first ? <ProjectIcon {...first} /> : null}
+            {/* @ts-expect-error project is required */}
+            <ProjectIcon size={16} />
+            {/* @ts-expect-error a project ref, not an id */}
+            <ProjectIcon project="project-id" />
+          </>
+        );
+      }
+      void View;
+    `),
+    ).toEqual([]);
+  });
+});

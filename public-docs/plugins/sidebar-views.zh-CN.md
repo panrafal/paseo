@@ -130,7 +130,7 @@ await paseo.terminals.ref(terminalRef).kill();
 
 ## 匹配应用的信息密度 {#match-the-apps-density}
 
-使用 React Native 原语绘制界面。SDK 不导出侧边栏视图的行、分区、列表、徽标或拖拽辅助组件。现有页眉和页脚组件包属于独立界面。
+使用 React Native 原语绘制界面。SDK 不导出侧边栏视图的行、分区、列表、徽标或拖拽辅助组件。现有页眉和页脚组件包属于独立界面。要绘制默认侧边栏中的项目图标，请用项目引用渲染 `@getpaseo/plugin/client/ui` 中的 [`ProjectIcon`](reference.md#render-an-icon)。
 
 紧凑行的最小高度为 28，水平内边距为 12；主标签字号为 12、行高为 16，次标签字号为 11。使用以下主题令牌。带回退值的令牌在早于它的应用上为 `undefined`，此时使用回退值。
 

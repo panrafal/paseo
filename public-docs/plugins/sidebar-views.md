@@ -182,7 +182,9 @@ to other devices. Use `scope: "host"` for data clients should share through the 
 ## Match the app's density
 
 Render with React Native primitives. The SDK exports no sidebar-view rows, sections, lists,
-badges or drag helpers. The existing header/footer item kit is a separate surface.
+badges or drag helpers. The existing header/footer item kit is a separate surface. To draw the
+project icons the default sidebar draws, render
+[`ProjectIcon`](reference.md#render-an-icon) from `@getpaseo/plugin/client/ui` with a project ref.
 
 For a dense row use a minimum height of 28, horizontal padding of 12, a 12-point primary label
 with 16-point line height and an 11-point secondary label. Use these supplied tokens. A token
