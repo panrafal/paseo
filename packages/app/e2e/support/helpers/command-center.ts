@@ -36,6 +36,11 @@ export async function runCommandCenterItem(page: Page, title: string): Promise<v
   await expect(panel).not.toBeVisible();
 }
 
+export async function openCommandCenterFromSidebarHeader(page: Page): Promise<void> {
+  await page.getByTestId("sidebar-command-center-search").click();
+  await expect(page.getByTestId("command-center-panel")).toBeVisible({ timeout: 30_000 });
+}
+
 export async function closeCommandCenter(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("command-center-panel")).not.toBeVisible();

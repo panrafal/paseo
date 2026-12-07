@@ -1,3 +1,4 @@
+import type { RouteHistoryDirection } from "@/navigation/route-history-state";
 import type { ActionDeclined, ActionHandler } from "@/actions";
 import { COMMAND_CENTER_FILES_SUBLIST_ID } from "@/command-center/sublist";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
@@ -16,6 +17,8 @@ const DECLINED: ActionDeclined = { handled: false };
 /** The core actions the app shell runs. Every other core action runs only in a mounted surface. */
 export const APP_SHELL_ACTION_IDS = [
   "paseo/project.open",
+  "paseo/navigation.history.back",
+  "paseo/navigation.history.forward",
   "paseo/settings.toggle",
   "paseo/command-center.toggle",
   "paseo/command-center.files",
@@ -38,6 +41,7 @@ export type AppShellRuns = Readonly<Record<AppShellActionId, ActionHandler>>;
 /** What the app shell's actions act on: the route, navigation, and the shell's own toggles. */
 export interface AppShell {
   pathname(): string;
+  navigateRouteHistory(direction: RouteHistoryDirection): boolean;
   isMobile(): boolean;
   router: {
     push(route: string): void;
@@ -93,6 +97,10 @@ export function createAppShellRuns(shell: AppShell): AppShellRuns {
 
   return {
     "paseo/project.open": () => shell.openProjectPicker(),
+    "paseo/navigation.history.back": () =>
+      shell.navigateRouteHistory("back") ? undefined : DECLINED,
+    "paseo/navigation.history.forward": () =>
+      shell.navigateRouteHistory("forward") ? undefined : DECLINED,
     "paseo/settings.toggle": () => {
       if (!shell.pathname().startsWith("/settings")) {
         shell.router.push(buildSettingsRoute());

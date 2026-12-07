@@ -80,6 +80,15 @@ const folders = useWorkspaces({
 
 `groupBy` 返回字符串、`{ key, title?, color? }` 或这些值组成的数组。分组结果包含 `key`、`title`、`color` 和 `items`。分组按排序后首次出现的顺序排列；重复的键使用第一个标题。返回空数组表示该项不属于任何分组。
 
+工作区快照只包含标签名称。`useWorkspaceLabels(hostId?)` 返回带颜色的标签目录，颜色按当前浅色或深色主题解析，与默认侧边栏绘制标签芯片的方式一致：`{ hostId, name, color, foreground, tint }`，其中 `foreground` 用于名称，`tint` 用于芯片底色。省略 `hostId` 时返回所有已连接主机的标签。两台主机可以给同一个名称设置不同颜色，因此请在工作区自己的主机上匹配标签。标签被添加、重命名、改色或删除，以及主题切换时，列表会更新。在早于它的应用上，它为 `undefined`。
+
+```tsx
+const labels = useWorkspaceLabels(workspace.hostId);
+const chips = workspace.labels.flatMap(
+  (name) => labels.find((label) => label.name.toLowerCase() === name.toLowerCase()) ?? [],
+);
+```
+
 引用序列不变时，数组对象保持不变。分组的元数据和项序列不变时，分组对象保持不变。工作区状态变化只更新对应行，不会重新渲染整个列表。分组变化会更新受影响的分组。查询对象和函数可以内联编写，无需自行管理订阅。
 
 实体钩子支持选择器和可选的相等比较函数：
@@ -90,7 +99,7 @@ const name = useWorkspace(ref, (item) => ({ title: item.title })); // Shallow eq
 const selected = useWorkspace(ref, selector, equals);
 ```
 
-没有选择器时，自定义相等比较函数接收快照；有选择器时接收选择结果。现有工作区面板仍可向 `useWorkspace` 和 `useAgent` 传入主机本地的字符串 ID。跨主机视图应使用引用。`useHosts()` 保留现有的 `serverId`、`label` 和连接 `status` 字段。
+没有选择器时，自定义相等比较函数接收快照；有选择器时接收选择结果。现有工作区面板仍可向 `useWorkspace` 和 `useAgent` 传入主机本地的字符串 ID。跨主机视图应使用引用。`useHosts()` 保留现有的 `serverId`、`label` 和连接 `status` 字段，并新增每台主机解析后的 [`appearance`](reference.md#discover-hosts-and-target-another-host)，用于配合 `HostIcon` 绘制主机徽标。
 
 工作区快照包含 `project`、`pinnedAt`、`labels`、`metadata`、`background`、`branch`、`lastPromptAt`、`parentAgent` 和 `createdAt`（旧主机上为 null）。`parentWorkspace` 是同一主机上创建该工作区的 Agent 所在工作区的引用。应用需要 Paseo 0.18。主机未记录父工作区时（例如根工作区）为 null。父工作区可能已归档，因此 `useWorkspace` 对它可能返回 null。用 `useWorkspaces({ where: (item) => item.parentWorkspace?.key === reference.key })` 嵌套派生的工作区。使用 `indicator` 和本地化的 `indicatorLabel` 显示 Paseo 的状态。`status` 保持 daemon 原始状态。Agent 快照包含工作区和父 Agent 引用、`background` 和 `backgroundWork.count`。项目快照提供 `displayName`、`rootPath`、`kind` 和 `iconRevision`。
 
@@ -112,6 +121,8 @@ await paseo.workspaces.ref(workspaceRef).setLabel("Inbox", { assigned: false });
 await paseo.workspaces
   .ref(workspaceRef)
   .setMetadata({ issues: ["https://github.com/org/repo/issues/1"] });
+await paseo.workspaces.ref(workspaceRef).markUnread();
+await paseo.workspaces.ref(workspaceRef).markRead();
 paseo.projects.ref(projectRef).open();
 await paseo.projects.ref(projectRef).createWorkspace();
 paseo.terminals.ref(terminalRef).focus();
@@ -120,25 +131,35 @@ await paseo.terminals.ref(terminalRef).kill();
 
 工作区和 Agent 句柄保留现有方法。分配新标签会创建该标签；分配已有标签会保留其颜色。标签文件夹示例先添加目标标签，再移除源标签，因此分配失败时仍保留原文件夹。插件负责移动手势和错误显示。
 
+`markUnread()` 和 `markRead()` 就是默认侧边栏的标记为未读和标记为已读操作。`markUnread()` 标记工作区中最近完成的 Agent，并先离开该工作区已打开的窗格，因此标记你正在查看的工作区也会生效。没有可标记的已完成 Agent 时它会 reject；主机不支持该能力时，它以 `Update the host to mark workspaces unread.` reject。`markRead()` 清除未读和失败标记。在早于这两个方法的应用上，它们为 `undefined`；请检查 `typeof handle.markUnread === "function"`。
+
 ## 在设备上保存布局选择 {#keep-layout-choices-on-the-device}
 
 定义 `scope: "device"` 的[设置文档](reference.md#settings-screens)，保存折叠文件夹或手动排序。`useSettings` 通过与主机设置相同的修订版本 API 读取和写入。设备文档属于插件安装和设置 ID，在应用重启后保留，并由该安装的客户端界面共享。它们不会同步到其他设备。需要由客户端通过 daemon 共享的数据使用 `scope: "host"`。
 
 ## 匹配应用的信息密度 {#match-the-apps-density}
 
-使用 React Native 原语绘制界面。SDK 不导出侧边栏视图的行、分区、列表、徽标或拖拽辅助组件。现有页眉和页脚组件包属于独立界面。
+使用 React Native 原语绘制界面。SDK 不导出侧边栏视图的行、分区、列表、徽标或拖拽辅助组件。现有页眉和页脚组件包属于独立界面。要绘制默认侧边栏中的项目图标，请用项目引用渲染 `@getpaseo/plugin/client/ui` 中的 [`ProjectIcon`](reference.md#render-an-icon)。
 
-紧凑行的最小高度为 28，水平内边距为 12；主标签字号为 12、行高为 16，次标签字号为 11。使用以下主题令牌：
+紧凑行的最小高度为 28，水平内边距为 12；主标签字号为 12、行高为 16，次标签字号为 11。使用以下主题令牌。带回退值的令牌在早于它的应用上为 `undefined`，此时使用回退值。
 
-| 行元素           | 主题令牌                 |
-| ---------------- | ------------------------ |
-| 主标签           | `colors.foreground`      |
-| 次标签、分区标题 | `colors.foregroundMuted` |
-| 选中行背景       | `colors.surface2`        |
-| 分隔线           | `colors.border`          |
-| 操作或焦点强调色 | `colors.accent`          |
-| 成功指示         | `colors.statusSuccess`   |
-| 需要输入指示     | `colors.statusWarning`   |
-| 失败指示         | `colors.statusDanger`    |
+| 行元素               | 主题令牌                           | 回退值                   |
+| -------------------- | ---------------------------------- | ------------------------ |
+| 视图背景             | `colors.surfaceSidebar`            | `colors.surface0`        |
+| 主标签               | `colors.foreground`                | —                        |
+| 次标签、分区标题     | `colors.foregroundMuted`           | —                        |
+| 计数或时间戳         | `colors.foregroundExtraMuted`      | `colors.foregroundMuted` |
+| 悬停行背景           | `colors.surfaceSidebarHover`       | `colors.surface1`        |
+| 选中行背景           | `colors.surfaceSidebarSelected`    | `colors.surface2`        |
+| 悬停行上的第三级文字 | `colors.foregroundSidebarHover`    | `colors.foregroundMuted` |
+| 选中行上的第三级文字 | `colors.foregroundSidebarSelected` | `colors.foregroundMuted` |
+| 分隔线               | `colors.border`                    | —                        |
+| 操作或焦点强调色     | `colors.accent`                    | —                        |
+| 运行中状态点         | `colors.statusDotRunning`          | `colors.accent`          |
+| 需要输入状态点       | `colors.statusDotWarning`          | `colors.statusWarning`   |
+| 失败状态点           | `colors.statusDotDanger`           | `colors.statusDanger`    |
+| 已完成未查看状态点   | `colors.statusDotSuccess`          | `colors.statusSuccess`   |
+
+默认侧边栏按工作区的 `indicator` 选择状态点：`running`、`needs_input`、`failed` 和 `attention` 依次使用上面四个状态点令牌，`done` 不显示状态点。`theme.colorScheme` 为 `"light"` 或 `"dark"`。
 
 为可点击行提供无障碍标签，并在触摸布局中显示操作控件。示例仅使用插件自己的组件和传给视图的主题令牌。

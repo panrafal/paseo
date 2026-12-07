@@ -26,11 +26,11 @@ export {
  */
 export function createLeanHostClient(
   connection: string,
-  config: Omit<DaemonClientConfig, "url"> & Pick<HostTransportOptions, "webSocketAgent" | "sshEnv">,
+  config: Omit<DaemonClientConfig, "url"> & Pick<HostTransportOptions, "webSocketAgent" | "sshEnv" | "relayAuth">,
   budget?: HostTransportBudget,
 ): DaemonClientCore {
   const target = parseHostTarget(connection);
-  const { webSocketAgent, sshEnv, transportFactory, ...clientConfig } = config;
+  const { webSocketAgent, sshEnv, relayAuth, transportFactory, ...clientConfig } = config;
   return new DaemonClientCore({
     ...clientConfig,
     frameCodecs: clientConfig.frameCodecs ?? [createNodeDeflateRawCodec()],
@@ -39,6 +39,6 @@ export function createLeanHostClient(
     ...(target.password ? { password: target.password } : {}),
     transportFactory:
       transportFactory ??
-      createHostTransportFactory(connection, budget, { webSocketAgent, sshEnv }),
+      createHostTransportFactory(connection, budget, { webSocketAgent, sshEnv, relayAuth }),
   });
 }

@@ -42,20 +42,25 @@ const JOINED_SOFT_BREAKS_MD4C_FLAGS = { ...MD4C_FLAGS, hardSoftBreaks: false };
 
 // Reading the breakpoint here makes Unistyles restyle the text when the layout crosses it.
 const markdownStyle =
-  (compact: boolean, muted = false) =>
+  (compact: boolean, muted = false, preventImageUpscaling = false) =>
   (theme: Theme, rt: { breakpoint?: string }) =>
     createMarkdownStyles(theme, {
       compact,
       muted,
       blockGap: resolveDensity(rt, density.blockGap),
+      preventImageUpscaling,
     });
 const regularStyle = markdownStyle(false);
 const compactStyle = markdownStyle(true);
 const compactMutedStyle = markdownStyle(true, true);
+const regularNoUpscaleStyle = markdownStyle(false, false, true);
+const compactNoUpscaleStyle = markdownStyle(true, false, true);
+const compactMutedNoUpscaleStyle = markdownStyle(true, true, true);
 
-function pickMarkdownStyle(compact: boolean, muted: boolean) {
-  if (!compact) return regularStyle;
-  return muted ? compactMutedStyle : compactStyle;
+function pickMarkdownStyle(compact: boolean, muted: boolean, preventImageUpscaling: boolean) {
+  if (!compact) return preventImageUpscaling ? regularNoUpscaleStyle : regularStyle;
+  if (muted) return preventImageUpscaling ? compactMutedNoUpscaleStyle : compactMutedStyle;
+  return preventImageUpscaling ? compactNoUpscaleStyle : compactStyle;
 }
 
 export interface MarkdownRendererProps extends MarkdownImageContext {
@@ -65,6 +70,7 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
   muted?: boolean;
   selectable?: boolean;
   streaming?: boolean;
+  preventImageUpscaling?: boolean;
   agentCommands?: boolean;
   /**
    * Which link and image destinations are allowed.
@@ -178,6 +184,7 @@ const MarkdownPart = memo(function MarkdownPart({
   selectable = true,
   streaming = false,
   preStabilized = false,
+  preventImageUpscaling = false,
   agentCommands: _agentCommands,
   destinations = "host",
   forgeShorthand = true,
@@ -273,7 +280,7 @@ const MarkdownPart = memo(function MarkdownPart({
               <MarkdownText
                 key={`${segment.kind}:${segment.id}`}
                 markdown={segment.source}
-                uniProps={pickMarkdownStyle(compact, muted)}
+                uniProps={pickMarkdownStyle(compact, muted, preventImageUpscaling)}
                 flavor="github"
                 selectable={selectable}
                 md4cFlags={softBreaks === "join" ? JOINED_SOFT_BREAKS_MD4C_FLAGS : MD4C_FLAGS}

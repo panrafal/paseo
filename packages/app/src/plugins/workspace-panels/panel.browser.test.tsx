@@ -97,6 +97,7 @@ function workspaceDescriptor(): WorkspaceDescriptor {
     diffStat: null,
     scripts: [],
     statusEnteredAt: null,
+    activityAt: null,
     archivingAt: null,
   };
 }

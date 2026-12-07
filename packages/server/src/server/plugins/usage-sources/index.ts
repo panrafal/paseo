@@ -151,6 +151,7 @@ export class UsageSourceRegistry {
     string,
     { sessionKey: string; reports: Promise<Map<string, KnownReport>> }
   >();
+  private readonly generations = new Map<string, number>();
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -175,13 +176,20 @@ export class UsageSourceRegistry {
     for (const reports of this.defaultsByScope.values()) deletePrefixed(reports, prefix);
     for (const agent of this.byAgent.values()) deletePrefixed(agent.reports, prefix);
     deletePrefixed(this.known, prefix);
+    this.invalidateSource(id);
+    this.observedAgents.clear();
+    this.byTarget.clear();
+    this.targetDiscovery.clear();
+  }
+
+  /** Discard cached and in-flight reads so the next request observes source-side mutations. */
+  invalidateSource(id: string): void {
+    const prefix = `${id}:`;
+    this.generations.set(id, (this.generations.get(id) ?? 0) + 1);
     deletePrefixed(this.cache, prefix);
     deletePrefixed(this.successful, prefix);
     deletePrefixed(this.pending, prefix);
     deletePrefixed(this.failures, prefix);
-    this.observedAgents.clear();
-    this.byTarget.clear();
-    this.targetDiscovery.clear();
   }
 
   /** Called with each report the registry updates on its own, outside any list request. */
@@ -1026,9 +1034,11 @@ export class UsageSourceRegistry {
     return merged;
   }
 
-  // COMPAT(providerUsageList): added in v0.1.98, remove after 2027-03-26.
-  async listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }> {
-    const reports = await this.listReports();
+  // COMPAT(providerUsageList): added in v0.9.3, remove after 2027-03-26.
+  async listLegacyUsage(
+    options: { forceRefresh?: boolean } = {},
+  ): Promise<{ fetchedAt: string; providers: ProviderUsage[] }> {
+    const reports = await this.listReports(options);
     return {
       fetchedAt: reports.length
         ? reports.reduce(
@@ -1072,6 +1082,7 @@ export class UsageSourceRegistry {
     if (pending) return pending;
     if (!forceRefresh && known.source.refresh === "manual")
       return Promise.resolve(this.notFetched(id, known));
+    const generation = this.generations.get(known.source.id) ?? 0;
     const request = (async () => {
       const fetchedAt = new Date(this.now()).toISOString();
       const outcome = await this.fetchWithFallback(known, discoveredReports);
@@ -1092,6 +1103,7 @@ export class UsageSourceRegistry {
       }
       if (
         this.sources.get(known.source.id) === known.source &&
+        generation === (this.generations.get(known.source.id) ?? 0) &&
         this.activeCacheKeys().has(cacheKey)
       ) {
         if (entry.report.status === "available") {

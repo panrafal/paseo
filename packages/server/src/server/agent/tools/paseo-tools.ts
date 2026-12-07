@@ -64,6 +64,7 @@ import {
 } from "../../workspace-archive-service.js";
 import { createAgentCommand } from "../create-agent/create.js";
 import { inheritWorkspaceBackground } from "../create-agent/intent.js";
+import { mergeOmittedCreateAgentSettingsFromUniqueProfile } from "../create-agent/profile-settings.js";
 import type { VoiceCallerContext, VoiceSpeakHandler } from "../../voice-types.js";
 import type { FirstAgentContext } from "../../messages.js";
 import { everyMsToFiveFieldCron } from "@getpaseo/protocol/schedule/cadence";
@@ -470,6 +471,7 @@ function resolveScheduleUpdateProviderAndModel(params: {
 }
 
 interface ScheduleUpdateToolInput {
+  workspaceLabels?: string[];
   id: string;
   every?: string;
   cron?: string;
@@ -616,6 +618,7 @@ function buildScheduleUpdateInput(input: ScheduleUpdateToolInput): UpdateSchedul
     ...(input.mode !== undefined ? { modeId: input.mode } : {}),
     ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
     ...(input.archiveOnFinish !== undefined ? { archiveOnFinish: input.archiveOnFinish } : {}),
+    ...(input.workspaceLabels !== undefined ? { workspaceLabels: input.workspaceLabels } : {}),
   };
 
   return {
@@ -1188,6 +1191,7 @@ function createToolCatalog(
   };
 
   const resolveNewAgentScheduleTarget = (params?: {
+    workspaceLabels?: string[];
     provider?: string;
     cwd?: string;
     isolation?: "local" | "worktree";
@@ -1203,6 +1207,9 @@ function createToolCatalog(
           ...buildCallerAgentScheduleConfig(callerAgent, params),
           ...(params?.isolation ? { isolation: params.isolation } : {}),
           ...archiveOnFinish,
+          ...(params?.workspaceLabels !== undefined
+            ? { workspaceLabels: params.workspaceLabels }
+            : {}),
         },
       };
     }
@@ -1223,6 +1230,9 @@ function createToolCatalog(
         ...(resolvedProviderModel.model ? { model: resolvedProviderModel.model } : {}),
         ...(params?.isolation ? { isolation: params.isolation } : {}),
         ...archiveOnFinish,
+        ...(params?.workspaceLabels !== undefined
+          ? { workspaceLabels: params.workspaceLabels }
+          : {}),
       },
     };
   };
@@ -1857,13 +1867,23 @@ function createToolCatalog(
     async (args: unknown) => {
       const resolvedArgs = await resolveCreateAgentToolArgs(args);
       const { parsedArgs } = resolvedArgs;
-      const settings = parsedArgs.settings ?? {};
       const notifyOnFinish =
         resolvedArgs.kind === "agent-scoped"
           ? parsedArgs.notifyOnFinish
           : (resolvedArgs.parsedArgs.notifyOnFinish ?? false);
-      const selectedProvider = resolveRequiredProviderModel(parsedArgs.provider).provider;
-      const createConfig = resolveCreateAgentConfig(selectedProvider, settings.systemPrompt);
+      const resolvedProviderModel = resolveRequiredProviderModel(parsedArgs.provider);
+      const selectedProvider = resolvedProviderModel.provider;
+      const settings =
+        mergeOmittedCreateAgentSettingsFromUniqueProfile({
+          profiles: daemonConfigStore?.get().agentProfiles ?? [],
+          provider: selectedProvider,
+          model: resolvedProviderModel.model,
+          settings: parsedArgs.settings,
+        }) ?? {};
+      const createConfig = resolveCreateAgentConfig(
+        selectedProvider,
+        parsedArgs.settings?.systemPrompt,
+      );
       callerPolicy.assertMutableLabels(parsedArgs.labels);
       await callerPolicy.assertWithinCeiling({
         provider: selectedProvider,
@@ -3040,6 +3060,10 @@ function createToolCatalog(
             .describe(
               "Archive each run's workspace and agent when the run ends. Defaults to true; pass false to keep them active.",
             ),
+          workspaceLabels: z
+            .array(z.string().trim().min(1))
+            .optional()
+            .describe("Existing workspace label names; omitted or [] assigns none."),
           maxRuns: z.number().int().positive().optional(),
           expiresIn: scheduleDurationInputSchema.optional(),
         })
@@ -3055,6 +3079,7 @@ function createToolCatalog(
       cwd,
       isolation,
       archiveOnFinish,
+      workspaceLabels,
       maxRuns,
       expiresIn,
     }) => {
@@ -3063,7 +3088,13 @@ function createToolCatalog(
       }
 
       const expiresAt = buildScheduleExpiry(expiresIn);
-      const target = resolveNewAgentScheduleTarget({ provider, cwd, isolation, archiveOnFinish });
+      const target = resolveNewAgentScheduleTarget({
+        provider,
+        cwd,
+        isolation,
+        archiveOnFinish,
+        workspaceLabels,
+      });
       await callerPolicy.assertWithinCeiling({
         provider: target.config.provider,
         cwd: target.config.cwd,
@@ -3399,6 +3430,10 @@ function createToolCatalog(
             .nullable()
             .optional()
             .describe("New mode for new-agent target (null to clear)."),
+          workspaceLabels: z
+            .array(z.string().trim().min(1))
+            .optional()
+            .describe("Replace with existing label names; [] clears; omitted preserves."),
           cwd: z.string().trim().min(1).optional().describe("New cwd for new-agent target."),
           archiveOnFinish: z
             .boolean()

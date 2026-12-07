@@ -12,6 +12,7 @@ import { settingsRpc } from "@getpaseo/plugin";
 import { providerSnapshotIcons, replaceProviderSnapshotIcons } from "@/data/provider-icons";
 import { syncPluginCatalog } from "./catalog-sync-model";
 import { createPluginHosts } from "./hosts";
+import { createTestHostAppearance } from "./hosts/fixtures";
 import { openPluginNotification } from "./notification-open";
 import { PluginExecutionApprovals } from "./execution-approval/store";
 import { PluginRegistry } from "./registry";
@@ -158,6 +159,7 @@ function harness() {
             subscribeAll: () => () => {},
             subscribeHostList: () => () => {},
           },
+          createTestHostAppearance(),
           installation.lifetime.signal,
         ),
         paseo: getPluginClientApi(installation).paseo,
@@ -712,6 +714,7 @@ function approvalHarness(initial?: Record<string, Record<string, "approved" | "d
             subscribeAll: () => () => {},
             subscribeHostList: () => () => {},
           },
+          createTestHostAppearance(),
           installation.lifetime.signal,
         ),
         paseo: getPluginClientApi(installation).paseo,
