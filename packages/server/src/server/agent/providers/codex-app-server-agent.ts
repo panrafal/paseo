@@ -160,6 +160,7 @@ import {
   CodexProviderOptionsSchema,
   type CodexProviderOptions,
 } from "./codex/options.js";
+import { resolveResumeProcessCwd } from "./resume-process-cwd.js";
 import { PASEO_MCP_SERVER_NAME } from "../runtime-mcp-config.js";
 
 function assertChildWithPipes(
@@ -8547,6 +8548,11 @@ export class CodexAppServerAgentClient implements AgentClient {
     goalsEnabled?: boolean;
     agentId?: string;
     wrap?: AgentLaunchContext["wrap"];
+    /**
+     * Process working directory. Agent sessions pass their cwd so a custom launcher that derives
+     * its sandbox from $PWD starts in the workspace; host-wide probes leave it to the daemon's.
+     */
+    cwd?: string;
   }): Promise<() => ChildProcessWithoutNullStreams> {
     const processPort = this.deps.appServerProcess ?? defaultCodexAppServerProcess;
     const launchPrefix = await processPort.resolvePrefix({ runtimeSettings: this.runtimeSettings });
@@ -8561,6 +8567,7 @@ export class CodexAppServerAgentClient implements AgentClient {
           provider: CODEX_PROVIDER,
           launchPrefix,
           wrap: options.wrap,
+          cwd: options.cwd,
           goalsEnabled: options.goalsEnabled === true,
         },
         "provider.codex.spawn",
@@ -8571,6 +8578,7 @@ export class CodexAppServerAgentClient implements AgentClient {
         args,
         options: {
           wrap: options.wrap,
+          ...(options.cwd ? { cwd: options.cwd } : {}),
           detached: process.platform !== "win32",
           stdio: ["pipe", "pipe", "pipe"],
           baseEnv: options.environment,
@@ -8618,6 +8626,7 @@ export class CodexAppServerAgentClient implements AgentClient {
       goalsEnabled,
       agentId: launchContext?.agentId,
       wrap: launchContext?.wrap,
+      cwd: sessionConfig.cwd,
     });
     const session = new CodexAppServerAgentSession(
       sessionConfig,
@@ -8676,6 +8685,8 @@ export class CodexAppServerAgentClient implements AgentClient {
       goalsEnabled,
       agentId: launchContext?.agentId,
       wrap: launchContext?.wrap,
+      // A history read of an agent whose worktree is gone still has to start somewhere.
+      cwd: await resolveResumeProcessCwd(merged.cwd, options?.purpose),
     });
     const session = new CodexAppServerAgentSession(
       merged,

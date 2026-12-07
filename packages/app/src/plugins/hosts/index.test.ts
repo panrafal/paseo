@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { defaultHostAppearance, type HostAppearance } from "@/hosts/appearance";
+import { identityForeground, identityTint } from "@/styles/identity-colors";
+import { createTestHostAppearance } from "./fixtures";
 import { createPluginHosts, type PluginHostsSource } from "./index";
 
 function registry() {
-  const hosts = [
-    { serverId: "a", label: "Alpha", password: "secret" },
-    { serverId: "b", label: "Beta", password: "secret" },
-  ];
+  const hosts: { serverId: string; label: string; password: string; appearance: HostAppearance }[] =
+    [
+      { serverId: "a", label: "Alpha", password: "secret", appearance: defaultHostAppearance() },
+      { serverId: "b", label: "Beta", password: "secret", appearance: defaultHostAppearance() },
+    ];
   const snapshots = new Map<string, NonNullable<ReturnType<PluginHostsSource["getSnapshot"]>>>();
   const listeners = new Set<() => void>();
   const source: PluginHostsSource = {
@@ -26,9 +30,11 @@ function registry() {
     },
   };
   const lifetime = new AbortController();
-  const runtime = createPluginHosts(source, lifetime.signal);
+  const appearance = createTestHostAppearance();
+  const runtime = createPluginHosts(source, appearance, lifetime.signal);
   return {
     hosts,
+    appearance,
     snapshots,
     listeners,
     lifetime,
@@ -48,9 +54,16 @@ function connection(id: string) {
 describe("plugin host access", () => {
   it("publishes credential-free configured hosts and only changes snapshots when summaries change", () => {
     const h = registry();
+    const plain = {
+      color: "none",
+      foreground: null,
+      tint: null,
+      icon: "server",
+      badgeDisplay: "name",
+    } as const;
     expect(h.runtime.getSnapshot()).toEqual([
-      { serverId: "a", label: "Alpha", status: "offline" },
-      { serverId: "b", label: "Beta", status: "offline" },
+      { serverId: "a", label: "Alpha", status: "offline", appearance: plain },
+      { serverId: "b", label: "Beta", status: "offline", appearance: plain },
     ]);
     const before = h.runtime.getSnapshot();
     h.publish();
@@ -66,6 +79,53 @@ describe("plugin host access", () => {
     expect(h.runtime.getSnapshot()[1].label).toBe("Renamed");
     h.lifetime.abort();
     expect(h.listeners.size).toBe(0);
+    expect(h.appearance.subscribers).toBe(0);
+  });
+
+  it("resolves each host's appearance as the sidebar draws its badge, and follows changes", () => {
+    const h = registry();
+    let updates = 0;
+    h.runtime.subscribe(() => updates++);
+    h.hosts[0].appearance = { color: "teal", icon: "laptop", badgeDisplay: "icon" };
+    h.appearance.machineKinds.set("b", "cloud");
+    h.appearance.localHost = { pending: false, serverId: "b" };
+    h.publish();
+
+    expect(h.runtime.getSnapshot().map((host) => host.appearance)).toEqual([
+      {
+        color: "teal",
+        foreground: identityForeground("teal", "light"),
+        tint: identityTint("teal", "light"),
+        icon: "laptop",
+        badgeDisplay: "icon",
+      },
+      { color: "none", foreground: null, tint: null, icon: "cloud", badgeDisplay: "hidden" },
+    ]);
+
+    h.appearance.colorScheme = "dark";
+    h.appearance.publish();
+    expect(h.runtime.getSnapshot()[0].appearance).toMatchObject({
+      foreground: identityForeground("teal", "dark"),
+      tint: identityTint("teal", "dark"),
+    });
+    expect(updates).toBe(2);
+    h.lifetime.abort();
+  });
+
+  it("hides default badges until the app knows its local host", () => {
+    const h = registry();
+    h.hosts[1].appearance = { color: "none", badgeDisplay: "name" };
+    h.appearance.localHost = { pending: true };
+    h.appearance.publish();
+
+    expect(h.runtime.getSnapshot().map((host) => host.appearance?.badgeDisplay)).toEqual([
+      "hidden",
+      "name",
+    ]);
+    h.appearance.localHost = { pending: false, serverId: null };
+    h.appearance.publish();
+    expect(h.runtime.getSnapshot()[0].appearance?.badgeDisplay).toBe("name");
+    h.lifetime.abort();
   });
 
   it("rejects unknown and disconnected targets without falling through to another host", () => {
@@ -82,7 +142,7 @@ describe("plugin host access", () => {
     h.snapshots.set("b", { connectionStatus: "online", client });
     h.publish();
     const otherLifetime = new AbortController();
-    const other = createPluginHosts(h.source, otherLifetime.signal);
+    const other = createPluginHosts(h.source, h.appearance, otherLifetime.signal);
     const api = h.runtime.getPaseoClient("b");
     expect(api).toBe(h.runtime.getPaseoClient("b"));
     expect(api).not.toBe(other.getPaseoClient("b"));

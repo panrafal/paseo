@@ -15,6 +15,8 @@ export interface ConnectionOfferV2 {
   // COMPAT(relayProtectedSecurity): added in v0.13.0. Present when the daemon requires
   // protected endpoint security; clients pin it before their first handshake.
   minimumSecurityMode?: "protected";
+  /** One-time invitation the client exchanges for a device credential. */
+  pairing?: { token: string; expiresAt: string };
 }
 
 export type ConnectionOffer = ConnectionOfferV2;
@@ -82,7 +84,26 @@ export function parseConnectionOffer(payload: unknown): ConnectionOffer {
     ...(record.minimumSecurityMode !== undefined
       ? { minimumSecurityMode: record.minimumSecurityMode }
       : {}),
+    ...parseOptionalPairing(record.pairing),
   };
+}
+
+function parseOptionalPairing(input: unknown): Pick<ConnectionOffer, "pairing"> {
+  if (input === undefined) return {};
+  if (
+    !input ||
+    typeof input !== "object" ||
+    Array.isArray(input) ||
+    !("token" in input) ||
+    typeof input.token !== "string" ||
+    !input.token ||
+    !("expiresAt" in input) ||
+    typeof input.expiresAt !== "string" ||
+    !input.expiresAt
+  ) {
+    throw new Error("Invalid connection offer pairing");
+  }
+  return { pairing: { token: input.token, expiresAt: input.expiresAt } };
 }
 
 /**
