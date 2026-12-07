@@ -943,6 +943,11 @@ export const ar: TranslationResources = {
           pending: "ارتكاب...",
           success: "ملتزم",
         },
+        commitAndPush: {
+          label: "الالتزام والدفع",
+          pending: "جارٍ الالتزام والدفع...",
+          success: "تم الالتزام والدفع",
+        },
         pull: {
           label: "يحذب",
           pending: "سحب...",
@@ -957,6 +962,24 @@ export const ar: TranslationResources = {
           label: "سحب ودفع",
           pending: "سحب و دفع...",
           success: "سحبت ودفعت",
+        },
+        resetToUpstream: {
+          label: "إعادة التعيين إلى origin",
+          pending: "جارٍ إعادة التعيين...",
+          success: "تمت إعادة التعيين إلى origin",
+          confirmTitle: "إعادة التعيين إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. ستؤدي إعادة التعيين إلى حذف الالتزامات المحلية وأي تغييرات غير ملتزم بها، ويصبح هذا الفرع مطابقًا للفرع المتتبَّع.",
+          confirm: "إعادة التعيين",
+        },
+        forcePush: {
+          label: "دفع قسري إلى origin",
+          pending: "جارٍ الدفع القسري...",
+          success: "تم الدفع القسري",
+          confirmTitle: "دفع قسري إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. سيستبدل الدفع القسري الفرع المتتبَّع بالتزاماتك المحلية ويزيل الالتزامات الموجودة فيه فقط. يُرفض الدفع إذا تغيّر الفرع المتتبَّع منذ آخر جلب.",
+          confirm: "دفع قسري",
         },
         viewPr: "عرض PR",
         createPr: {
@@ -1010,6 +1033,8 @@ export const ar: TranslationResources = {
           pullDirty: "السحب غير متاح أثناء وجود تغييرات محلية، لذا قم بتنفيذها أو تخزينها أولاً",
           pullUpToDate: "السحب غير متاح لأن هذا الفرع محدث بالفعل",
           pushNoRemote: "الدفع غير متاح هنا لأن هذا الفرع غير متصل بجهاز التحكم عن بعد بعد",
+          commitAndPushNoRemote:
+            "الالتزام والدفع غير متاح هنا لأن هذا الفرع غير متصل بجهاز التحكم عن بعد بعد",
           pushBehind: "الدفع غير متاح حتى الآن نظرًا لوجود تغييرات أحدث يجب إدخالها أولاً",
           pushNothing: "خدمة الدفع غير متاحة لأنه لا يوجد شيء جديد لإرساله",
           pushUpstreamGone: "الدفع غير متاح لأن الفرع الذي يتتبعه هذا الفرع لم يعد موجودًا",
@@ -1044,9 +1069,12 @@ export const ar: TranslationResources = {
         },
         toasts: {
           failedCommit: "فشل في الالتزام",
+          failedCommitAndPush: "فشل الالتزام والدفع",
           failedPull: "فشل في السحب",
           failedPush: "فشل في الدفع",
           failedPullAndPush: "فشل في السحب والدفع",
+          failedResetToUpstream: "فشل في إعادة التعيين إلى origin",
+          failedForcePush: "فشل في الدفع القسري",
           failedCreatePr: "فشل في إنشاء PR",
           failedMergePr: "فشل دمج PR",
           failedEnableAutoMerge: "فشل في تمكين الدمج التلقائي",

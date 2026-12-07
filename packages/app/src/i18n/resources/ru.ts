@@ -950,6 +950,11 @@ export const ru: TranslationResources = {
           pending: "Создание коммита...",
           success: "Коммит создан",
         },
+        commitAndPush: {
+          label: "Коммит и отправка",
+          pending: "Создание коммита и отправка...",
+          success: "Коммит создан и отправлен",
+        },
         pull: {
           label: "Получить изменения",
           pending: "Получение изменений...",
@@ -964,6 +969,24 @@ export const ru: TranslationResources = {
           label: "Получить и отправить изменения",
           pending: "Получение и отправка изменений...",
           success: "Изменения получены и отправлены",
+        },
+        resetToUpstream: {
+          label: "Сбросить к origin",
+          pending: "Сброс...",
+          success: "Сброшено к origin",
+          confirmTitle: "Сбросить к origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Сброс удалит локальные коммиты и незакоммиченные изменения, и ветка станет такой же, как upstream.",
+          confirm: "Сбросить",
+        },
+        forcePush: {
+          label: "Принудительно отправить в origin",
+          pending: "Принудительная отправка...",
+          success: "Принудительно отправлено",
+          confirmTitle: "Принудительно отправить в origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Принудительная отправка заменит ветку upstream вашими локальными коммитами и удалит коммиты, которые есть только в ней. Отправка будет отклонена, если upstream изменился после последнего fetch.",
+          confirm: "Отправить принудительно",
         },
         viewPr: "Посмотреть PR",
         createPr: {
@@ -1020,6 +1043,8 @@ export const ru: TranslationResources = {
           pullUpToDate: "Получение изменений недоступно: ветка уже в актуальном состоянии.",
           pushNoRemote:
             "Отправка изменений недоступна: эта ветка ещё не связана с удалённым репозиторием.",
+          commitAndPushNoRemote:
+            "Коммит и отправка недоступны здесь, так как эта ветка ещё не связана с удалённым репозиторием",
           pushBehind: "Отправка изменений пока недоступна: сначала получите более новые изменения.",
           pushNothing: "Отправка изменений недоступна: нет новых изменений для отправки.",
           pushUpstreamGone:
@@ -1061,9 +1086,12 @@ export const ru: TranslationResources = {
         },
         toasts: {
           failedCommit: "Не удалось создать коммит",
+          failedCommitAndPush: "Не удалось создать коммит и отправить изменения",
           failedPull: "Не удалось получить изменения",
           failedPush: "Не удалось отправить изменения",
           failedPullAndPush: "Не удалось получить и отправить изменения",
+          failedResetToUpstream: "Не удалось сбросить к origin",
+          failedForcePush: "Не удалось принудительно отправить",
           failedCreatePr: "Не удалось создать PR.",
           failedMergePr: "Не удалось выполнить слияние PR",
           failedEnableAutoMerge: "Не удалось включить автослияние",

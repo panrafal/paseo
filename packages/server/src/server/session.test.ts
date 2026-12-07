@@ -4169,6 +4169,7 @@ describe("session checkout pull and push handling", () => {
       "/tmp/request-worktree",
       undefined,
       { paseoHome: "/tmp/paseo-home", worktreesRoot: undefined },
+      { forceWithLease: false },
     );
     expect(workspaceGitService.getSnapshot).toHaveBeenCalledWith("/tmp/request-worktree", {
       force: true,

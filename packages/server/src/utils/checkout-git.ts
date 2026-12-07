@@ -94,6 +94,7 @@ export type GitMutationRefreshReason =
   | "stash-push"
   | "stash-pop"
   | "discard-changes"
+  | "reset-to-upstream"
   | "create-worktree";
 
 const DISCARD_CHANGES_TIMEOUT_MS = 120_000;
@@ -4382,10 +4383,16 @@ function resolvePullRemote(
   return branchMergeRef === null ? null : branchRemoteName;
 }
 
+export interface PushCurrentBranchOptions {
+  // Overwrite the remote branch, but only if it still points where the remote-tracking ref says.
+  forceWithLease?: boolean;
+}
+
 export async function pushCurrentBranch(
   cwd: string,
   forgeService?: ForgeService,
   context?: CheckoutContext,
+  options?: PushCurrentBranchOptions,
 ): Promise<void> {
   await requireGitRepo(cwd);
   const currentBranch = await getCurrentBranch(cwd);
@@ -4396,30 +4403,42 @@ export async function pushCurrentBranch(
   // The status a client acted on can be older than the git configuration, so the destination is
   // resolved again before anything is sent.
   const target = await resolvePushTarget({ cwd, storedBranchName, context });
+  const push = options?.forceWithLease ? ["push", "--force-with-lease"] : ["push"];
   switch (target.kind) {
     case "refused":
       throw new Error(target.reason);
     case "configured":
-      await runGitCommand(["push", target.remoteName, `HEAD:refs/heads/${target.headRef}`], {
+      await runGitCommand([...push, target.remoteName, `HEAD:refs/heads/${target.headRef}`], {
         cwd,
         timeout: 120_000,
       });
       await refreshCurrentBranchTrackedRefAfterPush(cwd, storedBranchName, target);
       break;
     case "upstream":
-      await runGitCommand(["push", "-u", target.remoteName, `HEAD:refs/heads/${target.headRef}`], {
+      await runGitCommand([...push, "-u", target.remoteName, `HEAD:refs/heads/${target.headRef}`], {
         cwd,
         timeout: 120_000,
       });
       break;
     case "publish":
-      await runGitCommand(["push", "-u", target.remoteName, currentBranch], {
+      await runGitCommand([...push, "-u", target.remoteName, currentBranch], {
         cwd,
         timeout: 120_000,
       });
       break;
   }
   forgeService?.invalidate({ cwd });
+}
+
+// Moves the current branch to its upstream as last fetched, dropping local commits and uncommitted
+// changes. It does not fetch, so the branch lands on the commits the user saw in checkout status.
+export async function resetCurrentBranchToUpstream(cwd: string): Promise<void> {
+  await requireGitRepo(cwd);
+  const currentBranch = await getCurrentBranch(cwd);
+  if (!currentBranch || currentBranch === "HEAD") {
+    throw new Error("Unable to determine current branch for reset");
+  }
+  await runGitCommand(["reset", "--hard", "@{upstream}"], { cwd, timeout: 120_000 });
 }
 
 // A branch with no upstream on a remote is published here.

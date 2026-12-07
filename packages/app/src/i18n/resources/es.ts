@@ -950,6 +950,11 @@ export const es: TranslationResources = {
           pending: "Comprometiéndose...",
           success: "Comprometido",
         },
+        commitAndPush: {
+          label: "Confirmar y enviar",
+          pending: "Confirmando y enviando...",
+          success: "Confirmado y enviado",
+        },
         pull: {
           label: "Jalar",
           pending: "Tracción...",
@@ -964,6 +969,24 @@ export const es: TranslationResources = {
           label: "Tirar y empujar",
           pending: "Tirando y empujando...",
           success: "Tirado y empujado",
+        },
+        resetToUpstream: {
+          label: "Restablecer a origin",
+          pending: "Restableciendo...",
+          success: "Restablecido a origin",
+          confirmTitle: "¿Restablecer a origin?",
+          confirmMessage:
+            "Esta rama y su upstream han cambiado. Al restablecer se descartan tus commits locales y los cambios sin confirmar, y la rama queda igual que su upstream.",
+          confirm: "Restablecer",
+        },
+        forcePush: {
+          label: "Forzar push a origin",
+          pending: "Forzando push...",
+          success: "Push forzado",
+          confirmTitle: "¿Forzar push a origin?",
+          confirmMessage:
+            "Esta rama y su upstream han cambiado. El push forzado reemplaza la rama upstream con tus commits locales y elimina los commits que solo tiene ella. El push se rechaza si el upstream cambió desde el último fetch.",
+          confirm: "Forzar push",
         },
         viewPr: "VerPR",
         createPr: {
@@ -1021,6 +1044,8 @@ export const es: TranslationResources = {
           pullUpToDate: "La extracción no está disponible porque esta rama ya está actualizada",
           pushNoRemote:
             "Push no está disponible aquí porque esta rama aún no está conectada a un control remoto",
+          commitAndPushNoRemote:
+            "Confirmar y enviar no está disponible aquí porque esta rama aún no está conectada a un remoto",
           pushBehind:
             "Push aún no está disponible porque hay cambios más nuevos que implementar primero",
           pushNothing: "Push no está disponible porque no hay nada nuevo que enviar",
@@ -1077,9 +1102,12 @@ export const es: TranslationResources = {
         },
         toasts: {
           failedCommit: "No se pudo comprometer",
+          failedCommitAndPush: "No se pudo confirmar y enviar",
           failedPull: "No se pudo tirar",
           failedPush: "No se pudo empujar",
           failedPullAndPush: "No se pudo tirar y empujar",
+          failedResetToUpstream: "No se pudo restablecer a origin",
+          failedForcePush: "No se pudo forzar el push",
           failedCreatePr: "No se pudo crearPR",
           failedMergePr: "No se pudo fusionarPR",
           failedEnableAutoMerge: "No se pudo habilitar la combinación automática",

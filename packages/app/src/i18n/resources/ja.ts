@@ -946,6 +946,11 @@ export const ja: TranslationResources = {
           pending: "コミット中...",
           success: "コミットしました",
         },
+        commitAndPush: {
+          label: "コミットしてプッシュ",
+          pending: "コミットしてプッシュ中...",
+          success: "コミットしてプッシュしました",
+        },
         pull: {
           label: "プル",
           pending: "プル中...",
@@ -960,6 +965,24 @@ export const ja: TranslationResources = {
           label: "プルしてプッシュ",
           pending: "プルしてプッシュ中...",
           success: "プルしてプッシュしました",
+        },
+        resetToUpstream: {
+          label: "origin にリセット",
+          pending: "リセット中...",
+          success: "origin にリセットしました",
+          confirmTitle: "origin にリセットしますか？",
+          confirmMessage:
+            "このブランチとアップストリームの両方に変更があります。リセットするとローカルのコミットと未コミットの変更が破棄され、このブランチはアップストリームと同じになります。",
+          confirm: "リセット",
+        },
+        forcePush: {
+          label: "origin に強制プッシュ",
+          pending: "強制プッシュ中...",
+          success: "強制プッシュしました",
+          confirmTitle: "origin に強制プッシュしますか？",
+          confirmMessage:
+            "このブランチとアップストリームの両方に変更があります。強制プッシュするとアップストリームのブランチがローカルのコミットで置き換えられ、アップストリームにしかないコミットは削除されます。前回のフェッチ以降にアップストリームが変更されている場合、プッシュは拒否されます。",
+          confirm: "強制プッシュ",
         },
         viewPr: "PRを表示",
         createPr: {
@@ -1016,6 +1039,8 @@ export const ja: TranslationResources = {
           pullUpToDate: "このブランチはすでに最新のため、プルは利用できません",
           pushNoRemote:
             "このブランチはまだリモートに接続されていないため、プッシュはここでは利用できません",
+          commitAndPushNoRemote:
+            "このブランチはまだリモートに接続されていないため、コミットしてプッシュは利用できません",
           pushBehind: "取り込む必要がある新しい変更があるため、まだプッシュは利用できません",
           pushNothing: "プッシュする変更がないため、プッシュは利用できません",
           pushUpstreamGone:
@@ -1057,9 +1082,12 @@ export const ja: TranslationResources = {
         },
         toasts: {
           failedCommit: "コミットに失敗しました",
+          failedCommitAndPush: "コミットとプッシュに失敗しました",
           failedPull: "プルに失敗しました",
           failedPush: "プッシュに失敗しました",
           failedPullAndPush: "プル＆プッシュに失敗しました",
+          failedResetToUpstream: "origin へのリセットに失敗しました",
+          failedForcePush: "強制プッシュに失敗しました",
           failedCreatePr: "PRの作成に失敗しました",
           failedMergePr: "PRのマージに失敗しました",
           failedEnableAutoMerge: "自動マージの有効化に失敗しました",
