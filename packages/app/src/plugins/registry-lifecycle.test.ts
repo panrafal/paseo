@@ -3,6 +3,7 @@ import { getPluginClientApi } from "./client-state/api";
 import { filePanelTitle } from "@/file-panels/choice/presentation";
 import { i18n } from "@/i18n/i18next";
 import { createPluginHosts } from "./hosts";
+import { createTestHostAppearance } from "./hosts/fixtures";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { PaseoApi } from "@getpaseo/client";
 import { expect, test } from "vitest";
@@ -51,6 +52,7 @@ function registry(
             subscribeAll: () => () => {},
             subscribeHostList: () => () => {},
           },
+          createTestHostAppearance(),
           installation.lifetime.signal,
         ),
         paseo: getPluginClientApi(installation).paseo,

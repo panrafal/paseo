@@ -240,6 +240,14 @@ export interface PaseoWorkspaceHandle {
   setMetadata(patch: Record<string, JsonValue>): Promise<void>;
   setPinned(pinned: boolean): Promise<{ pinnedAt: string | null }>;
   setLabel(name: string, options: { assigned: boolean }): Promise<{ labels: string[] }>;
+  /**
+   * Marks the workspace's most recently finished agent unread. Rejects when the workspace has no
+   * finished agent to mark, and with "Update the host to mark workspaces unread." on a host
+   * without `workspaceMarkUnread`.
+   */
+  markUnread(): Promise<void>;
+  /** Clears the unread and failed marks of the workspace's agents. */
+  markRead(): Promise<void>;
   setBaseBranch(options: {
     baseRef: string;
     requestId?: string;
@@ -1056,6 +1064,13 @@ function createWorkspaceHandleFactory(
           name,
           assigned: options.assigned,
         }),
+      markUnread: async () => {
+        // COMPAT(workspaceMarkUnread): added in v0.5.0, remove gate after 2027-08-20.
+        if (daemonClient.getLastServerInfoMessage()?.features?.workspaceMarkUnread !== true)
+          throw new Error("Update the host to mark workspaces unread.");
+        await daemonClient.markWorkspaceUnread(id);
+      },
+      markRead: () => daemonClient.clearWorkspaceAttention(id),
       setBaseBranch: (options) =>
         daemonClient.setWorkspaceBaseBranch({ ...options, workspaceId: id }),
       archive: async (requestId) => {

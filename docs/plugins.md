@@ -264,6 +264,9 @@ plugin surface. `ProviderIcon` resolves a built-in, catalog, or host-scoped plug
 defaulting to the installation's host when `hostId` is omitted; unknown providers render the
 standard provider fallback. `PluginCatalogSync` hydrates the host's provider snapshot before
 installing client contributions so `ProviderIcon` resolves plugin SVGs on initial render.
+`ProjectIcon` reads icons through the app's query client, not the installation's, so the
+sidebar and plugins share one icon cache; its fallback color comes from
+`resolveHostProjectViewKey`, which must agree with the sidebar's project view key.
 Its controlled modal keeps presentation metadata on `<Modal title="…" icon={…}>` and body UI in
 `<Modal.Content>`. Body layout, sheet-aware scrolling, and clipboard actions follow the
 [host UI contract](../public-docs/plugins/reference.md#host-ui).
@@ -410,7 +413,10 @@ Use plugin RPC for plugin-specific backend behavior that is not a normal Paseo o
 Host-targeted clients and discovery are owned by `packages/app/src/plugins/hosts`, with per-installation
 bindings supplied by the bundle loader. Bind the imperative getter to that installation; do not
 resolve ownership through a mutable current-plugin global. Keep observation ownership in this module
-and transport ownership in the app host runtime. See the [public host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
+and transport ownership in the app host runtime. Host summaries carry each host's appearance resolved
+for the current color scheme, so `plugins/hosts/appearance.ts` observes the local host, machine kinds and
+`activeColorScheme` (`appearance/color-scheme.tsx`), which a `withUnistyles` leaf keeps current because
+styles alone change without React. See the [public host API contract](../public-docs/plugins/reference.md#discover-hosts-and-target-another-host).
 
 Each subprocess gets an exclusively owned `plugin:<id>` session. That identity is reserved from
 normal clients, never resumes another session, and is cleaned immediately on exit without reconnect
