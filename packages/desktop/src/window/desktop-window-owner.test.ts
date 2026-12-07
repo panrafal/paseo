@@ -83,6 +83,13 @@ describe("desktop window owner", () => {
     expect(h.sent).toEqual([{ webContentsId: 2, target: { id: "agent-9" } }]);
   });
 
+  it("opens a window at the target route when none exists", async () => {
+    const h = harness();
+    await h.owner.openOrFocusNavigation({ id: "agent-7" });
+    expect(h.launches).toEqual([{ initialRoute: "/agent/agent-7", restoreWindowState: true }]);
+    expect(h.sent).toEqual([]);
+  });
+
   it("removes pending routing state when a window closes", async () => {
     const h = harness();
     await h.owner.openAdditional({ pendingProjectPath: "/project/a" });
