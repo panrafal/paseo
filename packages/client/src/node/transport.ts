@@ -9,6 +9,7 @@ import {
   type HostTarget,
   type HostTransportSpec,
 } from "@getpaseo/protocol/host-target";
+import type { RelayAuthOptions } from "../daemon-client-relay-e2ee-transport.js";
 import type { SecurityMode } from "@getpaseo/relay/e2ee";
 import { createWebSocketTransportFactory } from "../daemon-client-websocket-transport.js";
 import type {
@@ -20,6 +21,7 @@ import { HostTransportBudget } from "./buffering.js";
 import { createSshTunnel, type SshTunnel } from "./ssh-tunnel.js";
 
 export interface HostTransportOptions {
+  relayAuth?: RelayAuthOptions;
   webSocketAgent?: (url: string) => Agent | undefined;
   /** Environment for the `ssh` child of ssh:// hosts; defaults to this process's environment. */
   sshEnv?: NodeJS.ProcessEnv;
@@ -240,6 +242,7 @@ export function createHostTransportFactory(
         if (scope.closed) return null;
         factory = createRelayE2eeTransportFactory({
           baseFactory: factory,
+          ...(options.relayAuth ? { auth: options.relayAuth } : {}),
           daemonPublicKeyB64: socketTarget.offer.daemonPublicKeyB64,
           ...(securityFloor ? { minimumMode: securityFloor } : {}),
           onSecurityMode: (mode) => {

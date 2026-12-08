@@ -370,7 +370,9 @@ const StoredWorkspaceSchema = z.strictObject({
   // Required, with null for a daemon that does not send it: a row cached without the key would
   // restore as "waiting on nothing" and the current cursor would never bring the count back.
   waitingOn: z.number().int().nonnegative().nullable(),
-  activityAt: z.null(),
+  // Rows written before the VS Code matcher needed activity stored `null` here; the
+  // nullable string keeps those parseable instead of evicting the whole cache.
+  activityAt: z.string().nullable(),
   archivingAt: z.string().nullable(),
   diffStat: z.strictObject({ additions: z.number(), deletions: z.number() }).nullable(),
   scripts: z.array(WorkspaceScriptSchema),
@@ -876,7 +878,7 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
     status: workspace.status,
     statusEnteredAt: workspace.statusEnteredAt?.toISOString() ?? null,
     waitingOn: workspace.waitingOn ?? null,
-    activityAt: null,
+    activityAt: workspace.activityAt,
     archivingAt: workspace.archivingAt,
     diffStat: workspace.diffStat,
     scripts: workspace.scripts.map((script) => ({

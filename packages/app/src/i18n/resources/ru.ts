@@ -856,6 +856,7 @@ export const ru: TranslationResources = {
           "Агент перезагружен, но история провайдера не совпадает с этим чатом, поэтому она не синхронизирована",
         failedToReloadAgent: "Не удалось перезагрузить агента",
         failedToCloseAgent: "Не удалось закрыть агента",
+        failedToSaveClosePreference: "Не удалось сохранить настройку закрытия терминала",
       },
       confirmations: {
         unsavedTitle: "Несохранённые изменения",
@@ -871,6 +872,8 @@ export const ru: TranslationResources = {
         closeTerminalTitle: "Закрыть терминал?",
         closeTerminalMessage:
           "Любой запущенный процесс в этом терминале будет немедленно остановлен.",
+        rememberChoice: "Запомнить выбор",
+        closeAndDontAskAgain: "Закрыть и больше не спрашивать",
         archiveRunningAgentTitle: "Архивировать работающего агента?",
         archiveRunningAgentMessage:
           "Этот агент всё ещё работает. При архивировании агент будет остановлен, а вкладка закрыта.",
@@ -974,6 +977,11 @@ export const ru: TranslationResources = {
           pending: "Создание коммита...",
           success: "Коммит создан",
         },
+        commitAndPush: {
+          label: "Коммит и отправка",
+          pending: "Создание коммита и отправка...",
+          success: "Коммит создан и отправлен",
+        },
         pull: {
           label: "Получить изменения",
           pending: "Получение изменений...",
@@ -988,6 +996,24 @@ export const ru: TranslationResources = {
           label: "Получить и отправить изменения",
           pending: "Получение и отправка изменений...",
           success: "Изменения получены и отправлены",
+        },
+        resetToUpstream: {
+          label: "Сбросить к origin",
+          pending: "Сброс...",
+          success: "Сброшено к origin",
+          confirmTitle: "Сбросить к origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Сброс удалит локальные коммиты и незакоммиченные изменения, и ветка станет такой же, как upstream.",
+          confirm: "Сбросить",
+        },
+        forcePush: {
+          label: "Принудительно отправить в origin",
+          pending: "Принудительная отправка...",
+          success: "Принудительно отправлено",
+          confirmTitle: "Принудительно отправить в origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Принудительная отправка заменит ветку upstream вашими локальными коммитами и удалит коммиты, которые есть только в ней. Отправка будет отклонена, если upstream изменился после последнего fetch.",
+          confirm: "Отправить принудительно",
         },
         viewPr: "Посмотреть PR",
         createPr: {
@@ -1044,6 +1070,8 @@ export const ru: TranslationResources = {
           pullUpToDate: "Получение изменений недоступно: ветка уже в актуальном состоянии.",
           pushNoRemote:
             "Отправка изменений недоступна: эта ветка ещё не связана с удалённым репозиторием.",
+          commitAndPushNoRemote:
+            "Коммит и отправка недоступны здесь, так как эта ветка ещё не связана с удалённым репозиторием",
           pushBehind: "Отправка изменений пока недоступна: сначала получите более новые изменения.",
           pushNothing: "Отправка изменений недоступна: нет новых изменений для отправки.",
           pushUpstreamGone:
@@ -1085,9 +1113,12 @@ export const ru: TranslationResources = {
         },
         toasts: {
           failedCommit: "Не удалось создать коммит",
+          failedCommitAndPush: "Не удалось создать коммит и отправить изменения",
           failedPull: "Не удалось получить изменения",
           failedPush: "Не удалось отправить изменения",
           failedPullAndPush: "Не удалось получить и отправить изменения",
+          failedResetToUpstream: "Не удалось сбросить к origin",
+          failedForcePush: "Не удалось принудительно отправить",
           failedCreatePr: "Не удалось создать PR.",
           failedMergePr: "Не удалось выполнить слияние PR",
           failedEnableAutoMerge: "Не удалось включить автослияние",
@@ -1174,6 +1205,11 @@ export const ru: TranslationResources = {
         openIn: "Открыть рабочее пространство в {{target}}",
         openFileIn: "Открыть {{fileName}} в {{target}}",
         failedOpen: "Не удалось открыть рабочее пространство",
+        failedOpenFile: "Не удалось открыть файл",
+        setUp: "Настроить…",
+        setUpRemoteHost: "Настроить открытие этого хоста в редакторе",
+        setUpToast:
+          "Чтобы открыть {{host}} в редакторе, задайте её SSH-хост в разделе «Открыть в редакторе».",
       },
       pr: {
         actions: {
@@ -1228,6 +1264,15 @@ export const ru: TranslationResources = {
           passedAccessible: "Проверки пройдены",
           failedAccessible: "Проверки не пройдены",
           runningAccessible: "Проверки выполняются",
+        },
+        reviewSummary: {
+          approved: "Одобрено",
+          approvedBy: "Одобрили: {{names}}",
+          changesRequested: "Запрошены изменения",
+          changesRequestedBy: "Запросили изменения: {{names}}",
+        },
+        stackSummary: {
+          accessible: "Пул-реквест {{position}} из {{size}} в стеке",
         },
         sections: {
           checks: "Проверки",
@@ -1292,6 +1337,7 @@ export const ru: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection: "Некоторые выбранные метки больше не существуют. Удалите их, чтобы продолжить.",
     title: "Метки",
     unlabelled: "Без метки",
     create: "Создать метку",
@@ -1363,6 +1409,35 @@ export const ru: TranslationResources = {
       waiting: "Ожидание",
       done: "Готово",
     },
+    presets: {
+      trigger: "Пресеты боковой панели",
+      triggerActive: "Пресет боковой панели: {{name}}",
+      heading: "Пресеты боковой панели",
+      empty: "Нет сохранённых пресетов",
+      save: "Сохранить текущий вид как пресет…",
+      update: "Обновить «{{name}}»",
+      rename: "Переименовать «{{name}}»…",
+      delete: "Удалить «{{name}}»",
+      clearFilters: "Сбросить фильтры",
+      modified: "Изменён",
+      nameDialog: {
+        createTitle: "Сохранить пресет боковой панели",
+        renameTitle: "Переименовать пресет боковой панели",
+        placeholder: "Название пресета",
+        save: "Сохранить",
+        duplicate: "Пресет с таким названием уже существует",
+      },
+      deleteConfirm: {
+        title: "Удалить пресет?",
+        message: "Пресет «{{name}}» будет удалён. Боковая панель сохранит текущий вид.",
+        confirm: "Удалить",
+      },
+      commandCenter: {
+        save: "Сохранить пресет боковой панели…",
+        update: "Обновить пресет боковой панели «{{name}}»",
+        clearFilters: "Сбросить фильтры боковой панели",
+      },
+    },
     display: {
       showBackground: "Показать фоновые пространства",
       trigger: "Настройки отображения",
@@ -1378,6 +1453,8 @@ export const ru: TranslationResources = {
       },
       grouping: {
         label: "Группировка",
+        currentLabel: "Текущая группировка: {{current}}",
+        toggleLabel: "Текущая группировка: {{current}}. Переключить группировку",
         project: "Проект",
         status: "Статус",
         none: "Без группировки",
@@ -1394,6 +1471,8 @@ export const ru: TranslationResources = {
         project: "Проект",
         host: "Хост",
         changeRequest: "PR",
+        reviews: "Ревью",
+        stack: "Стек PR",
         checks: "Проверки",
         services: "Сервисы",
         labels: "Метки",
@@ -1834,6 +1913,11 @@ export const ru: TranslationResources = {
     errorTitle: "Что-то пошло не так",
     errorDescription:
       "Не удалось запустить локальный сервер. Если ошибка повторится, сообщите о ней на GitHub и приложите приведённые ниже журналы.",
+    status: {
+      connecting: "Подключение к демону Paseo…",
+      loadingWorkspaces: "Загрузка ваших рабочих областей…",
+      opening: "Открытие этой папки в Paseo…",
+    },
     logs: {
       loading: "Загрузка журналов демона...",
       unavailable: "Журналы демона отсутствуют.",
@@ -2407,6 +2491,13 @@ export const ru: TranslationResources = {
       unableToPair: "Не удалось выполнить сопряжение с хостом",
       errorTitle: "Ошибка",
     },
+    relayAuth: {
+      pairAgain:
+        "Это устройство больше не привязано к хосту. Отсканируйте новый код привязки на хосте.",
+      passwordChanged: "Пароль хоста изменился. Отсканируйте новый код привязки на хосте.",
+      linkUsed: "Эта ссылка привязки уже использована или истекла. Создайте новую на хосте.",
+      rateLimited: "Слишком много неудачных попыток входа. Подождите минуту и повторите попытку.",
+    },
     device: {
       loadingOffer: "Загрузка данных для сопряжения...",
       failedToLoadOffer: "Не удалось загрузить данные для сопряжения.",
@@ -2429,6 +2520,10 @@ export const ru: TranslationResources = {
       hint: "Отсканируйте этот QR-код с помощью Paseo на телефоне или скопируйте ссылку ниже.",
       securityWarning:
         "Обращайтесь с этой ссылкой для сопряжения как с паролем. Любой, у кого она есть, может получить доступ к этому демону.",
+      oneTimeWarning:
+        "Эта ссылка привязывает одно устройство и перестаёт работать через 5 минут. Не делитесь ею.",
+      expiresIn: "Истекает через {{time}}",
+      newLink: "Получить новую ссылку",
       passwordProtected:
         "Требуется пароль. Устройства, сканирующие этот код, должны будут ввести пароль этого хоста.",
       qrUnavailable: "QR-код недоступен.",
@@ -2525,6 +2620,7 @@ export const ru: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "Изображение",
+          video: "Видео",
           source: "Исходный текст",
         },
       },
@@ -2532,6 +2628,8 @@ export const ru: TranslationResources = {
       loading: "Загрузка файла...",
       noPreview: "Предварительный просмотр недоступен",
       binaryPreviewUnavailable: "Предварительный просмотр двоичного файла недоступен.",
+      videoPlaybackFailed:
+        "Не удалось воспроизвести видео. Возможно, файл повреждён или его формат не поддерживается на этом устройстве.",
       tooLargeToDisplay: "Этот файл слишком велик для отображения",
       documentUnsupported: "Файлы {{type}} нельзя показать на этом устройстве",
       failedToLoad: "Не удалось загрузить файл",
@@ -3071,6 +3169,10 @@ export const ru: TranslationResources = {
         description: "Количество строк, сохраняемых во встроенном буфере терминала",
         accessibilityLabel: "Количество строк в буфере прокрутки терминала",
       },
+      confirmTerminalClose: {
+        label: "Подтверждать закрытие терминалов",
+        description: "Спрашивать перед закрытием вкладки терминала",
+      },
       autoExpandReasoning: {
         label: "Всегда разворачивать размышления",
         description:
@@ -3297,6 +3399,7 @@ export const ru: TranslationResources = {
         jumpToTab: "Перейти на вкладку",
         previousWorkspace: "Предыдущее рабочее пространство",
         nextWorkspace: "Следующее рабочее пространство",
+        cycleSidebarGrouping: "Переключить группировку",
         previousTab: "Предыдущая вкладка",
         nextTab: "Следующая вкладка",
         splitPaneRight: "Разделить панель справа",
@@ -3312,6 +3415,8 @@ export const ru: TranslationResources = {
         closePane: "Закрыть панель",
         newTerminal: "Новый терминал",
         searchFiles: "Поиск файлов",
+        historyBack: "Назад по истории",
+        historyForward: "Вперёд по истории",
         toggleCommandCenter: "Переключить командный центр",
         showKeyboardShortcuts: "Показать сочетания клавиш",
         toggleLeftSidebar: "Переключить левую боковую панель",
@@ -3415,6 +3520,22 @@ export const ru: TranslationResources = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "Открыть в редакторе",
+        info: "«Открыть в редакторе» запускает редактор, установленный на этом компьютере. Если демон работает на другой машине, редактор подключается к ней по SSH: VS Code и Cursor через Remote-SSH, Zed через ssh://-адрес.",
+        sshHost: {
+          label: "SSH-хост",
+          hint: "Позволяет редакторам на этом компьютере открывать файлы этого хоста по SSH",
+          notSet: "Не задан",
+          editLabel: "Изменить SSH-хост",
+          modalTitle: "SSH-хост",
+          modalHint:
+            "Обычно это псевдоним из вашего ~/.ssh/config, например my-dev-host. Оставьте пустым, чтобы отключить.",
+          placeholder: "my-dev-host",
+          save: "Сохранить",
+          invalid: "Укажите один SSH-хост, без пробелов и слешей.",
         },
       },
       notFound: "Хост не найден",

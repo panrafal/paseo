@@ -2,9 +2,18 @@ import { describe, expect, test, vi } from "vitest";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { buildVoiceModeToolPolicy } from "../../voice-config.js";
 import { EventEmitter } from "node:events";
-import { type Dirent, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  type Dirent,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -1267,7 +1276,7 @@ process.stdin.on("data", (chunk) => {
   });
   const session = await registry[providerId].createClient(createTestLogger()).createSession({
     provider: providerId,
-    cwd: "/workspace/project",
+    cwd: tempDir,
     modeId: "auto",
     model: "custom-model",
   });
@@ -1831,6 +1840,77 @@ describe("Codex app-server provider", () => {
     } finally {
       await session.close();
     }
+  });
+
+  describe("agent git directory as a writable root", () => {
+    async function firstTurnSandboxPolicy(options: {
+      modeId: string;
+      replaceCommand?: boolean;
+    }): Promise<{ gitDir: string; sandboxPolicy: unknown }> {
+      const repo = realpathSync(await mkdtemp(path.join(tmpdir(), "codex-git-writable-")));
+      try {
+        execFileSync("git", ["-C", repo, "init", "-q"], { stdio: "ignore" });
+        const appServer = createFakeCodexAppServer({
+          "config/read": () => ({
+            config: { sandbox_workspace_write: { writable_roots: ["/var/cache/npm"] } },
+          }),
+        });
+        const session = new CodexAppServerAgentSession(
+          createConfig({ cwd: repo, modeId: options.modeId }),
+          null,
+          createTestLogger(),
+          async () => appServer.child,
+          options.replaceCommand
+            ? {
+                runtimeSettings: {
+                  command: { mode: "replace", argv: ["/opt/devbox/bin/agent-sandbox", "codex"] },
+                },
+              }
+            : {},
+        );
+        try {
+          await session.connect();
+          await session.startTurn("commit something");
+          const turnStart = (await appServer.waitForTurnStart()) as { sandboxPolicy?: unknown };
+          appServer.assertNoErrors();
+          return { gitDir: path.join(repo, ".git"), sandboxPolicy: turnStart.sandboxPolicy };
+        } finally {
+          await session.close();
+        }
+      } finally {
+        rmSync(repo, { recursive: true, force: true });
+      }
+    }
+
+    test.each(["auto", "auto-review"])(
+      "adds the git directory to the configured roots in %s mode",
+      async (modeId) => {
+        const { gitDir, sandboxPolicy } = await firstTurnSandboxPolicy({ modeId });
+
+        expect(sandboxPolicy).toMatchObject({
+          type: "workspaceWrite",
+          writableRoots: ["/var/cache/npm", gitDir],
+        });
+      },
+    );
+
+    test("adds nothing in a mode without workspace-write", async () => {
+      const { sandboxPolicy } = await firstTurnSandboxPolicy({ modeId: "read-only" });
+
+      expect(sandboxPolicy).toEqual({ type: "readOnly" });
+    });
+
+    test("adds nothing when a replaced command owns the sandbox", async () => {
+      const { sandboxPolicy } = await firstTurnSandboxPolicy({
+        modeId: "auto",
+        replaceCommand: true,
+      });
+
+      expect(sandboxPolicy).toMatchObject({
+        type: "workspaceWrite",
+        writableRoots: ["/var/cache/npm"],
+      });
+    });
   });
 
   test("reopening drops disabled plugin instructions and starts with fresh collaboration settings", async () => {
@@ -3146,6 +3226,89 @@ describe("Codex app-server provider", () => {
     },
   );
 
+  describe("app-server process cwd", () => {
+    // A custom launcher (a sandbox wrapper, say) may derive its workspace from $PWD.
+    function createCwdRecordingProvider(appServer: FakeCodexAppServer) {
+      const cwds: Array<string | URL | undefined> = [];
+      const provider = new CodexAppServerAgentClient(createTestLogger(), undefined, {
+        appServerProcess: {
+          resolvePrefix: async () => ({ command: "codex", args: [] }),
+          spawn: ({ options }) => {
+            cwds.push(options.cwd);
+            return appServer.child;
+          },
+        },
+      });
+      const internals = castInternals<{
+        goalsEnabledPromise: Promise<boolean> | null;
+        autoReviewEnabledPromise: Promise<boolean> | null;
+      }>(provider);
+      internals.goalsEnabledPromise = Promise.resolve(false);
+      internals.autoReviewEnabledPromise = Promise.resolve(false);
+      return { provider, cwds };
+    }
+
+    function resumableAppServer() {
+      return createFakeCodexAppServer({
+        "thread/loaded/list": () => ({ data: [] }),
+        "thread/resume": () => ({ thread: { id: "thread-cwd" } }),
+        "thread/read": () => ({ thread: { turns: [] } }),
+      });
+    }
+
+    test("starts a new session's app-server in the agent cwd", async () => {
+      const appServer = createFakeCodexAppServer();
+      const { provider, cwds } = createCwdRecordingProvider(appServer);
+
+      const session = await provider.createSession(createConfig({ cwd: "/workspace/project" }));
+
+      expect(cwds).toEqual(["/workspace/project"]);
+      await session.close();
+      appServer.assertNoErrors();
+    });
+
+    test.each(["interactive", "history"] as const)(
+      "resumes a %s session's app-server in the stored cwd",
+      async (purpose) => {
+        const cwd = await mkdtemp(path.join(tmpdir(), "codex-resume-cwd-"));
+        try {
+          const appServer = resumableAppServer();
+          const { provider, cwds } = createCwdRecordingProvider(appServer);
+
+          const session = await provider.resumeSession(
+            { sessionId: "thread-cwd", metadata: { cwd } },
+            undefined,
+            undefined,
+            { purpose },
+          );
+
+          expect(cwds).toEqual([cwd]);
+          await session.close();
+          appServer.assertNoErrors();
+        } finally {
+          rmSync(cwd, { recursive: true, force: true });
+        }
+      },
+    );
+
+    test("reads history of a removed cwd from the home directory", async () => {
+      const appServer = resumableAppServer();
+      const { provider, cwds } = createCwdRecordingProvider(appServer);
+      const missing = path.join(tmpdir(), `codex-missing-cwd-${process.pid}-${Date.now()}`);
+
+      const session = await provider.resumeSession(
+        { sessionId: "thread-cwd", metadata: { cwd: missing } },
+        undefined,
+        undefined,
+        { purpose: "history" },
+      );
+
+      expect(cwds).toEqual([homedir()]);
+      await session.close();
+      appServer.assertNoErrors();
+    });
+  });
+
   test("emits usage_observed on account/rateLimits/updated", async () => {
     const appServer = createFakeCodexAppServer();
     const session = new CodexAppServerAgentSession(
@@ -3448,6 +3611,104 @@ describe("Codex app-server provider", () => {
     } finally {
       await codex.close();
     }
+  });
+
+  // Each Codex turn below runs on its own fake app-server, so the turn/start it reads is the
+  // one that runtime sent.
+  async function runCodexTurn(
+    codex: ReturnType<typeof createReopenableCodexAgent>,
+    prompt: string,
+  ): Promise<unknown> {
+    const run = codex.manager.runAgent(codex.agentId, prompt);
+    const appServer = codex.latestAppServer();
+    const turnStart = await appServer.waitForTurnStart();
+    appServer.startsTurn({ threadId: "saved-thread" });
+    appServer.completeTurn({ threadId: "saved-thread" });
+    await run;
+    return turnStart;
+  }
+
+  async function withStoredCodexAgent(
+    body: (
+      codex: ReturnType<typeof createReopenableCodexAgent>,
+      storage: AgentStorage,
+    ) => Promise<void>,
+  ): Promise<void> {
+    const artifactDir = path.resolve(process.cwd(), "../../.artifacts");
+    mkdirSync(artifactDir, { recursive: true });
+    const dir = await mkdtemp(path.join(artifactDir, "codex-mode-"));
+    const storage = new AgentStorage(dir, createTestLogger());
+    const codex = createReopenableCodexAgent({}, storage);
+    try {
+      await body(codex, storage);
+    } finally {
+      if (codex.manager.getAgent(codex.agentId)) await codex.manager.closeAgent(codex.agentId);
+      await storage.flush();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // Reopens the agent the way a cold load does: from its stored record alone.
+  async function reopenFromStorage(
+    codex: ReturnType<typeof createReopenableCodexAgent>,
+    storage: AgentStorage,
+  ) {
+    await storage.flush();
+    const saved = (await storage.get(codex.agentId))!;
+    await codex.manager.closeAgent(codex.agentId);
+    await codex.manager.resumeAgentFromPersistence(
+      saved.persistence!,
+      {
+        provider: "codex",
+        cwd: saved.cwd,
+        modeId: saved.lastModeId ?? saved.config?.modeId ?? undefined,
+      },
+      codex.agentId,
+    );
+    return saved;
+  }
+
+  test("an agent without a mode keeps Codex's own approval and sandbox config across reloads and resumes", async () => {
+    await withStoredCodexAgent(async (codex, storage) => {
+      const { modeId: _modeId, ...config } = codex.config;
+      await codex.manager.resumeAgentFromPersistence(codex.handle, config, codex.agentId);
+      const workflowPolicy = ["approvalPolicy", "sandboxPolicy", "approvalsReviewer"];
+      const expectNoWorkflowPolicy = (turnStart: unknown) => {
+        for (const key of workflowPolicy) expect(turnStart).not.toHaveProperty(key);
+      };
+
+      expectNoWorkflowPolicy(await runCodexTurn(codex, "first"));
+
+      await codex.manager.reloadAgentSession(codex.agentId);
+      expectNoWorkflowPolicy(await runCodexTurn(codex, "after reload"));
+
+      const saved = await reopenFromStorage(codex, storage);
+      expectNoWorkflowPolicy(await runCodexTurn(codex, "after resume"));
+      expect(saved.lastModeId ?? null).toBeNull();
+      expect(saved.config?.modeId).toBeUndefined();
+      expect(saved.persistence?.metadata?.modeId).toBeUndefined();
+      expect(codex.manager.getAgent(codex.agentId)?.currentModeId).toBeNull();
+    });
+  });
+
+  test("an agent's explicit mode survives reloads and resumes", async () => {
+    await withStoredCodexAgent(async (codex, storage) => {
+      const { modeId: _modeId, ...config } = codex.config;
+      await codex.manager.resumeAgentFromPersistence(codex.handle, config, codex.agentId);
+      await codex.manager.setAgentMode(codex.agentId, "full-access");
+      const fullAccess = { approvalPolicy: "never", sandboxPolicy: { type: "dangerFullAccess" } };
+
+      expect(await runCodexTurn(codex, "first")).toMatchObject(fullAccess);
+
+      await codex.manager.reloadAgentSession(codex.agentId);
+      expect(await runCodexTurn(codex, "after reload")).toMatchObject(fullAccess);
+
+      const saved = await reopenFromStorage(codex, storage);
+      expect(saved.lastModeId).toBe("full-access");
+      expect(saved.persistence?.metadata?.modeId).toBe("full-access");
+      expect(await runCodexTurn(codex, "after resume")).toMatchObject(fullAccess);
+      expect(codex.manager.getAgent(codex.agentId)?.currentModeId).toBe("full-access");
+    });
   });
 
   test("closes Codex app-server when an interactive resume fails", async () => {

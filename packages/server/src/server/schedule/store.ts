@@ -143,14 +143,18 @@ export class ScheduleStore {
   private readonly resolvedDir: string;
   private readonly scheduleMutations = new Map<string, Promise<unknown>>();
   private readonly identityMutations = new Map<string, Promise<unknown>>();
+  private onChange?: (schedule: StoredSchedule, change: "write" | "delete") => void;
   private reportedInvalidFiles = new Set<string>();
 
   constructor(
     private readonly dir: string,
     private readonly logger: Logger,
-    private readonly onChange?: (schedule: StoredSchedule, change: "write" | "delete") => void,
   ) {
     this.resolvedDir = resolve(dir);
+  }
+
+  setChangeHandler(handler: (schedule: StoredSchedule, change: "write" | "delete") => void): void {
+    this.onChange = handler;
   }
 
   private filePath(id: string): string {

@@ -9,6 +9,10 @@ import { createValidatedPersistStorage } from "@/storage/validated-persist-stora
 /** "none" is one flat list with no group headers. */
 export type SidebarGroupMode = "project" | "status" | "none";
 
+export function nextSidebarGroupMode(mode: SidebarGroupMode): SidebarGroupMode {
+  return mode === "project" ? "status" : "project";
+}
+
 const SIDEBAR_VIEW_STORAGE_KEY = "sidebar-view";
 const LEGACY_SIDEBAR_GROUP_MODE_STORAGE_KEY = "sidebar-group-mode";
 const SIDEBAR_VIEW_STORE_VERSION = 8;

@@ -317,6 +317,7 @@ vi.mock("./worktree-bootstrap.js", async (importOriginal) => {
 interface SessionForTestOptions {
   workspaceRuntimeStore?: WorkspaceRuntimeStore;
   sendToSource?: SessionOptions["onMessageToSource"];
+  onNotify?: SessionOptions["onNotify"];
   clientId?: string;
   permissions?: readonly DaemonPermission[];
   agentManager?: { [K in keyof SessionOptions["agentManager"]]?: unknown };
@@ -399,6 +400,7 @@ function createSessionForTest(options: SessionForTestOptions = {}): Session {
 
   const sessionOptions: SessionOptions = {
     workspaceRuntimeStore: options.workspaceRuntimeStore ?? createWorkspaceRuntimeStore(),
+    onNotify: options.onNotify,
     messageReceipts: options.messageReceipts ?? createMessageReceiptsStub(),
     agentMessages: options.agentMessages ?? createAgentMessageDeliveryStub(),
     agentQueue: options.agentQueue,
@@ -481,6 +483,25 @@ function createSessionForTest(options: SessionForTestOptions = {}): Session {
   if (options.sendToSource) sessionOptions.onMessageToSource = options.sendToSource;
   return new Session(sessionOptions);
 }
+
+test("dispatches notify and returns its correlated result", async () => {
+  const messages: SessionOutboundMessage[] = [];
+  const onNotify = vi.fn(async () => ({ requestId: "notify-1", agentId: "agent-1", error: null }));
+  const session = createSessionForTest({ messages, onNotify });
+  const request = {
+    type: "agent.notify.request" as const,
+    requestId: "notify-1",
+    agentId: "agent-1",
+    message: "Review needed",
+    urgent: true,
+  };
+  await session.handleMessage(request);
+  expect(onNotify).toHaveBeenCalledWith(request);
+  expect(messages).toContainEqual({
+    type: "agent.notify.response",
+    payload: { requestId: "notify-1", agentId: "agent-1", error: null },
+  });
+});
 
 test("routes host-scoped agent skills requests through the daemon owner", async () => {
   const messages: SessionOutboundMessage[] = [];
@@ -2422,6 +2443,8 @@ describe("daemon status + pairing RPC", () => {
           url: "",
           qr: null,
           relayEnabled: false,
+          expiresAt: null,
+          expiresInMs: null,
         },
       },
     ]);
@@ -4169,6 +4192,7 @@ describe("session checkout pull and push handling", () => {
       "/tmp/request-worktree",
       undefined,
       { paseoHome: "/tmp/paseo-home", worktreesRoot: undefined },
+      { forceWithLease: false },
     );
     expect(workspaceGitService.getSnapshot).toHaveBeenCalledWith("/tmp/request-worktree", {
       force: true,

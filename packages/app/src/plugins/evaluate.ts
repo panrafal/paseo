@@ -4,6 +4,7 @@ import { openExternalUrl } from "@/utils/open-external-url";
 import * as pluginUiRuntime from "./react-native/ui";
 import { useRevealedText } from "@/hooks/use-revealed-text";
 import { useSettings } from "./settings/use-settings";
+import { usePluginWorkspaceLabels } from "./workspace-labels";
 import * as pluginSharedRuntime from "@getpaseo/plugin";
 import * as pluginClientRuntime from "@getpaseo/plugin/client";
 import * as React from "react";
@@ -829,6 +830,7 @@ export function runPluginClientBundle(
             runtime.hosts.getSnapshot,
             runtime.hosts.getSnapshot,
           ),
+        useWorkspaceLabels: usePluginWorkspaceLabels,
       };
     if (name === "@tanstack/react-query") return ReactQuery;
     if (name === "zod") return Zod;

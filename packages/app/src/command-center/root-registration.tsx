@@ -16,6 +16,7 @@ import PanelLeft from "lucide-react-native/icons/panel-left";
 import Plus from "lucide-react-native/icons/plus";
 import Settings from "lucide-react-native/icons/settings";
 import { withUnistyles } from "react-native-unistyles";
+import { useActionHandler } from "@/actions";
 import { useThemeOptions } from "@/appearance/theme-options";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
@@ -26,7 +27,7 @@ import { useHardwareKeyboardPresent } from "@/keyboard";
 import { displayKeysFor, getDisplayPlatform, useKeybindings } from "@/keyboard";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { usePanelStore } from "@/stores/panel-store";
-import { useSidebarViewStore } from "@/stores/sidebar-view-store";
+import { nextSidebarGroupMode, useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { openWorkspaceSwitcherSticky } from "@/workspace-switcher";
 import { clearCommandCenterFocusRestoreElement } from "@/utils/command-center-focus-restore";
@@ -146,6 +147,10 @@ export function CommandCenterRootActions() {
   const toggleDesktopAgentList = usePanelStore((state) => state.toggleDesktopAgentList);
   const toggleAgentList = isCompact ? toggleMobileAgentList : toggleDesktopAgentList;
   const themeOptions = useThemeOptions();
+  useActionHandler("paseo/sidebar.grouping.cycle", () => {
+    const sidebar = useSidebarViewStore.getState();
+    sidebar.setGroupMode(nextSidebarGroupMode(sidebar.groupMode));
+  });
   const actions = useMemo<CommandCenterContribution[]>(() => {
     const platform = getDisplayPlatform();
     const shortcutKeys = (actionId: string) =>
@@ -404,6 +409,7 @@ export function CommandCenterRootActions() {
           groupByStatus: t("shell.commandCenter.groupByStatus"),
         },
         icons: { project: FolderIcon, status: CircleDashedIcon },
+        shortcutKeys: shortcutKeys("paseo/sidebar.grouping.cycle"),
         setGroupMode,
       }),
     );
