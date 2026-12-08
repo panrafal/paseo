@@ -186,6 +186,30 @@ describe("keyboard-shortcuts", () => {
       action: "paseo/workspace.new",
     },
     {
+      name: "matches Cmd+; to cycle sidebar grouping on mac",
+      event: { key: ";", code: "Semicolon", metaKey: true },
+      context: { isMac: true, commandCenterOpen: false },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
+      name: "matches Ctrl+; to cycle sidebar grouping on non-mac",
+      event: { key: ";", code: "Semicolon", ctrlKey: true },
+      context: { isMac: false, commandCenterOpen: false, focusScope: "other" },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
+      name: "matches Cmd+; when the keyboard layout requires Shift for semicolon",
+      event: { key: ";", code: "Comma", metaKey: true, shiftKey: true },
+      context: { isMac: true, commandCenterOpen: false },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
+      name: "matches Ctrl+; when the keyboard layout requires Shift for semicolon",
+      event: { key: ";", code: "Comma", ctrlKey: true, shiftKey: true },
+      context: { isMac: false, commandCenterOpen: false, focusScope: "other" },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
       name: "matches Cmd+P to search workspace files on mac",
       event: { key: "p", code: "KeyP", metaKey: true },
       context: { isMac: true, commandCenterOpen: false },
@@ -529,6 +553,21 @@ describe("keyboard-shortcuts", () => {
       name: "does not switch project with Cmd+P while the command center is open",
       event: { key: "p", code: "KeyP", metaKey: true },
       context: { isMac: true, commandCenterOpen: true },
+    },
+    {
+      name: "leaves Cmd+; available while editing text on mac",
+      event: { key: ";", code: "Semicolon", metaKey: true },
+      context: { isMac: true, focusScope: "editable" },
+    },
+    {
+      name: "leaves Cmd+; available while a terminal is focused on mac",
+      event: { key: ";", code: "Semicolon", metaKey: true },
+      context: { isMac: true, focusScope: "terminal" },
+    },
+    {
+      name: "leaves Ctrl+; available while editing text on non-mac",
+      event: { key: ";", code: "Semicolon", ctrlKey: true },
+      context: { isMac: false, focusScope: "editable" },
     },
     {
       name: "does not close tab with Ctrl+W on mac desktop (Cmd+W only)",
@@ -895,6 +934,7 @@ describe("shortcut sections", () => {
         "paseo/workspace.tab.close-current": ["mod", "W"],
         "paseo/workspace.pane.split.right": ["mod", "\\"],
         "paseo/workspace.pane.close": ["mod", "shift", "W"],
+        "paseo/sidebar.grouping.cycle": ["mod", ";"],
       },
     },
     {
@@ -905,6 +945,7 @@ describe("shortcut sections", () => {
         "paseo/workspace.navigate.index": ["ctrl", "1-9"],
         "paseo/workspace.tab.navigate.index": ["alt", "1-9"],
         "paseo/workspace.tab.close-current": ["ctrl", "W"],
+        "paseo/sidebar.grouping.cycle": ["ctrl", ";"],
       },
     },
     {
@@ -1025,6 +1066,8 @@ describe("shortcut sections", () => {
     expect(openProject?.label).toBe("t:settings.shortcuts.help.openProject");
     expect(cycleAgentMode?.label).toBe("t:settings.shortcuts.help.cycleAgentMode");
     expect(showShortcuts?.note).toBe("t:settings.shortcuts.helpNotes.showKeyboardShortcuts");
+    const cycleGrouping = findRow(sections, "paseo/sidebar.grouping.cycle");
+    expect(cycleGrouping?.label).toBe("t:settings.shortcuts.help.cycleSidebarGrouping");
   });
 
   it("lists given sections after core's, without rows that have no binding", () => {
