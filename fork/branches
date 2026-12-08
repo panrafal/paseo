@@ -67,3 +67,4 @@ origin/feat/notify-cli
 origin/vscode
 origin/feat/plugin-sidebar-view-surface
 origin/fix/codex-app-server-cwd
+origin/fix/codex-observed-mode-not-override
