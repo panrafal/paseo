@@ -97,6 +97,21 @@ comparator. Null fields sort last. Keep comparators cheap; they run when data ch
 `key`, `title`, `color` and `items`. Groups follow first appearance after sorting; duplicate keys
 use the first title. An empty array puts an item in no group.
 
+Workspace snapshots carry label names. `useWorkspaceLabels(hostId?)` returns the label catalogs
+with their colors, resolved for the current light or dark theme the way the default sidebar
+draws a label chip: `{ hostId, name, color, foreground, tint }`, with `foreground` for the name
+and `tint` for the chip's ground. Omit `hostId` for every connected host's labels. Two hosts can
+give one name different colors, so match a workspace's labels on its own host. The list updates
+when a label is added, renamed, recolored or removed, and when the theme switches. It is
+`undefined` on an app that predates it.
+
+```tsx
+const labels = useWorkspaceLabels(workspace.hostId);
+const chips = workspace.labels.flatMap(
+  (name) => labels.find((label) => label.name.toLowerCase() === name.toLowerCase()) ?? [],
+);
+```
+
 An unchanged ref sequence keeps its array identity. Groups keep their identity when their
 metadata and item sequence stay the same. A workspace status change updates that row without
 rendering the list again. A grouping change updates the affected groups. Inline query objects
@@ -113,7 +128,9 @@ const selected = useWorkspace(ref, selector, equals);
 Without a selector, custom equality receives snapshots. With a selector, it receives selections.
 Existing workspace panels can continue passing a host-local string ID to `useWorkspace` and
 `useAgent`. Prefer refs for a view spanning hosts. `useHosts()` retains its existing
-`serverId`, `label` and connection `status` fields.
+`serverId`, `label` and connection `status` fields, and adds each host's resolved
+[`appearance`](reference.md#discover-hosts-and-target-another-host) for drawing host badges with
+`HostIcon`.
 
 Workspace snapshots include `project`, `pinnedAt`, `labels`, `metadata`, `background`, `branch`,
 `lastPromptAt`, `parentAgent` and `createdAt` (null on older hosts). `parentWorkspace` is the ref
@@ -151,6 +168,8 @@ await paseo.workspaces.ref(workspaceRef).setLabel("Inbox", { assigned: false });
 await paseo.workspaces
   .ref(workspaceRef)
   .setMetadata({ issues: ["https://github.com/org/repo/issues/1"] });
+await paseo.workspaces.ref(workspaceRef).markUnread();
+await paseo.workspaces.ref(workspaceRef).markRead();
 paseo.projects.ref(projectRef).open();
 await paseo.projects.ref(projectRef).createWorkspace();
 paseo.terminals.ref(terminalRef).focus();
@@ -161,6 +180,13 @@ Workspace and agent handles retain their existing methods. Assigning a new label
 assigning an existing label keeps its color. The label-folder example adds the destination
 before removing the source, so a failed assignment preserves the original folder. It owns the
 move gesture and error display.
+
+`markUnread()` and `markRead()` are the default sidebar's mark unread and mark read actions.
+`markUnread()` marks the workspace's most recently finished agent and leaves the
+workspace's open pane first, so marking the workspace you are looking at sticks. It rejects when
+no finished agent is left to mark, and with `Update the host to mark workspaces unread.` on a host
+without the capability. `markRead()` clears the unread and failed marks. On an app that predates
+them, both methods are `undefined`; check `typeof handle.markUnread === "function"`.
 
 ## Keep layout choices on the device
 
@@ -173,21 +199,34 @@ to other devices. Use `scope: "host"` for data clients should share through the 
 ## Match the app's density
 
 Render with React Native primitives. The SDK exports no sidebar-view rows, sections, lists,
-badges or drag helpers. The existing header/footer item kit is a separate surface.
+badges or drag helpers. The existing header/footer item kit is a separate surface. To draw the
+project icons the default sidebar draws, render
+[`ProjectIcon`](reference.md#render-an-icon) from `@getpaseo/plugin/client/ui` with a project ref.
 
 For a dense row use a minimum height of 28, horizontal padding of 12, a 12-point primary label
-with 16-point line height and an 11-point secondary label. Use these supplied tokens:
+with 16-point line height and an 11-point secondary label. Use these supplied tokens. A token
+with a fallback is `undefined` on an app that predates it; use the fallback there.
 
-| Row element                      | Theme token              |
-| -------------------------------- | ------------------------ |
-| Primary label                    | `colors.foreground`      |
-| Secondary label, section heading | `colors.foregroundMuted` |
-| Selected row fill                | `colors.surface2`        |
-| Separator                        | `colors.border`          |
-| Action or focus accent           | `colors.accent`          |
-| Success indicator                | `colors.statusSuccess`   |
-| Needs input indicator            | `colors.statusWarning`   |
-| Failure indicator                | `colors.statusDanger`    |
+| Row element                      | Theme token                        | Fallback                 |
+| -------------------------------- | ---------------------------------- | ------------------------ |
+| View background                  | `colors.surfaceSidebar`            | `colors.surface0`        |
+| Primary label                    | `colors.foreground`                | —                        |
+| Secondary label, section heading | `colors.foregroundMuted`           | —                        |
+| Count or timestamp               | `colors.foregroundExtraMuted`      | `colors.foregroundMuted` |
+| Hovered row fill                 | `colors.surfaceSidebarHover`       | `colors.surface1`        |
+| Selected row fill                | `colors.surfaceSidebarSelected`    | `colors.surface2`        |
+| Tertiary text on a hovered row   | `colors.foregroundSidebarHover`    | `colors.foregroundMuted` |
+| Tertiary text on a selected row  | `colors.foregroundSidebarSelected` | `colors.foregroundMuted` |
+| Separator                        | `colors.border`                    | —                        |
+| Action or focus accent           | `colors.accent`                    | —                        |
+| Running dot                      | `colors.statusDotRunning`          | `colors.accent`          |
+| Needs input dot                  | `colors.statusDotWarning`          | `colors.statusWarning`   |
+| Failure dot                      | `colors.statusDotDanger`           | `colors.statusDanger`    |
+| Finished, unseen dot             | `colors.statusDotSuccess`          | `colors.statusSuccess`   |
+
+The default sidebar maps a workspace's `indicator` to these dots: `running`, `needs_input`,
+`failed` and `attention` take the four dot tokens in that order, and `done` shows no dot.
+`theme.colorScheme` is `"light"` or `"dark"`.
 
 Give pressable rows an accessible label and show controls on touch layouts. The examples use
 only plugin-owned components and the tokens passed to the view.
