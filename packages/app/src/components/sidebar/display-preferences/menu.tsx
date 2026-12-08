@@ -23,9 +23,11 @@ import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Globe from "lucide-react-native/icons/globe";
 import HeartPulse from "lucide-react-native/icons/heart-pulse";
 import Hourglass from "lucide-react-native/icons/hourglass";
+import Layers from "lucide-react-native/icons/layers";
 import Server from "lucide-react-native/icons/server";
 import Settings2 from "lucide-react-native/icons/settings-2";
 import Tag from "lucide-react-native/icons/tag";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import Type from "lucide-react-native/icons/type";
 import {
   MenuItem,
@@ -114,6 +116,8 @@ const ROW_ITEM_ICONS: Record<SidebarRowItem, OptionIcon> = {
   project: withUnistyles(Folder),
   host: withUnistyles(Server),
   changeRequest: withUnistyles(GitPullRequest),
+  reviews: withUnistyles(ThumbsUp),
+  stack: withUnistyles(Layers),
   services: withUnistyles(Globe),
   labels: withUnistyles(Tag),
   waitingCount: withUnistyles(Hourglass),
@@ -161,6 +165,8 @@ const ROW_ITEM_LABEL_KEYS: Record<SidebarRowItem, string> = {
   project: "sidebar.display.show.project",
   host: "sidebar.display.show.host",
   changeRequest: "sidebar.display.show.changeRequest",
+  reviews: "sidebar.display.show.reviews",
+  stack: "sidebar.display.show.stack",
   services: "sidebar.display.show.services",
   labels: "sidebar.display.show.labels",
   waitingCount: "sidebar.display.show.waitingCount",
