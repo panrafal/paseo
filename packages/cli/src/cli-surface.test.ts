@@ -127,6 +127,13 @@ describe("canonical CLI surface", () => {
     expect(open?.helpInformation()).toContain("--server <server-id>");
   });
 
+  it("filters workspace listings by label", async () => {
+    const workspace = (await createCli()).commands.find((command) => command.name() === "workspace");
+    const ls = workspace?.commands.find((command) => command.name() === "ls");
+
+    expect(ls?.helpInformation()).toContain("--label <name>");
+  });
+
   it("offers the complete local plugin lifecycle", async () => {
     const plugin = (await createCli()).commands.find((command) => command.name() === "plugin");
 
