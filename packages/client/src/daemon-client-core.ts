@@ -227,6 +227,7 @@ import type {
   DaemonTransportFactory,
   WebSocketFactory,
 } from "./daemon-client-transport-types.js";
+import type { RelayAuthOptions } from "./daemon-client-relay-e2ee-transport.js";
 import { DaemonClientRuntimeMetrics } from "./daemon-client-runtime-metrics.js";
 import {
   normalizeListProviderModelsPayload,
@@ -491,9 +492,13 @@ function helloRejectionFromLegacyClose(event: unknown): DaemonHelloRejection | n
 
 function chooseConnectionAuth(
   config: DaemonClientConfig,
-  localCredential: string | undefined,
+  currentLocalCredential: string | undefined,
+  refusedLocalCredential: string | null,
 ): { helloAuth: HelloAuth; headers: Record<string, string>; protocols?: string[] } {
   const password = normalizePassword(config.password);
+  // A token the daemon refused is stale; the saved password still identifies the owner.
+  const localCredential =
+    currentLocalCredential === refusedLocalCredential ? undefined : currentLocalCredential;
   let helloAuth: HelloAuth;
   if (localCredential) helloAuth = { kind: "localCredential", token: localCredential };
   else if (password) helloAuth = { kind: "password", password };
@@ -511,12 +516,15 @@ function chooseConnectionAuth(
 
 function resolveConnectionAuth(
   config: DaemonClientConfig,
+  refusedLocalCredential: string | null,
 ): ReturnType<typeof chooseConnectionAuth> | Promise<ReturnType<typeof chooseConnectionAuth>> {
   const resolution = config.localCredential?.();
   if (resolution instanceof Promise) {
-    return resolution.then((credential) => chooseConnectionAuth(config, credential));
+    return resolution.then((credential) =>
+      chooseConnectionAuth(config, credential, refusedLocalCredential),
+    );
   }
-  return chooseConnectionAuth(config, resolution);
+  return chooseConnectionAuth(config, resolution, refusedLocalCredential);
 }
 
 function extractCorrelatedResponseIdentity(input: unknown): CorrelatedResponseIdentity | null {
@@ -563,7 +571,12 @@ export type {
   WebSocketLike,
 } from "./daemon-client-transport-types.js";
 
-export type { TerminalStreamEvent };
+export type { TerminalStreamEvent, RelayAuthOptions };
+export type {
+  RelayAuthFailureReason,
+  RelayAuthProof,
+  RelayDeviceCredential,
+} from "@getpaseo/relay/e2ee";
 
 export type ConnectionState =
   | { status: "idle" }
@@ -666,6 +679,7 @@ export interface DaemonClientConfig {
     minimumMode?: RelaySecurityMode;
     /** Called with the negotiated mode after each authenticated relay handshake. */
     onSecurityMode?: (mode: RelaySecurityMode) => void;
+    auth?: RelayAuthOptions;
   };
   reconnect?: {
     enabled?: boolean;
@@ -1765,6 +1779,11 @@ export class DaemonClientCore {
   private destinationServerId: string | undefined;
   private connectionFailure: Error | undefined;
   private helloRejectionValue: DaemonHelloRejection | null = null;
+  // The local credential is rewritten on every daemon start, so a reconnect can
+  // send the previous one. The daemon answers that as a wrong password. The
+  // refused token is remembered and the next attempt skips it.
+  private refusedLocalCredential: string | null = null;
+  private retryAfterLocalCredentialRefusal = false;
   private connectionState: ConnectionState = { status: "idle" };
   private readonly diffStreams = new DiffStreamRouter({
     modern: (compare) =>
@@ -1945,7 +1964,7 @@ export class DaemonClientCore {
     );
 
     try {
-      const resolution = resolveConnectionAuth(this.config);
+      const resolution = resolveConnectionAuth(this.config, this.refusedLocalCredential);
       const selected = resolution instanceof Promise ? await resolution : resolution;
       if (this.connectionAttempt !== attempt) return;
       this.helloAuth = selected.helloAuth;
@@ -1978,6 +1997,7 @@ export class DaemonClientCore {
             if (mode === "protected") this.relaySecurityFloorValue = "protected";
             this.config.e2ee?.onSecurityMode?.(mode);
           },
+          auth: this.config.e2ee.auth,
         });
       }
       const transportUrl = this.resolveTransportUrlForAttempt();
@@ -2022,7 +2042,20 @@ export class DaemonClientCore {
             clearTimeout(this.pendingGenericTransportErrorTimeout);
             this.pendingGenericTransportErrorTimeout = null;
           }
-          this.helloRejectionValue ??= helloRejectionFromLegacyClose(event);
+          if (!this.helloRejectionValue) {
+            const legacyRejection = helloRejectionFromLegacyClose(event);
+            if (legacyRejection) this.recordHelloRejection(legacyRejection);
+          }
+          if (this.retryAfterLocalCredentialRefusal) {
+            this.retryAfterLocalCredentialRefusal = false;
+            this.scheduleReconnect({
+              reason: "Local credential refused",
+              event: "TRANSPORT_CLOSE",
+              reasonCode: "transport_closed",
+              retryAuth: true,
+            });
+            return;
+          }
           // An endpoint security policy close cannot be fixed by retrying.
           const securityFailure = describeEndpointSecurityClose(event);
           if (securityFailure) this.setReconnectEnabled(false);
@@ -8578,8 +8611,7 @@ export class DaemonClientCore {
     if (parsed.data.type === "hello.rejected") {
       const rejection = normalizeHelloRejection(parsed.data);
       this.traceInstant("paseo.connection.rejected", { reason: rejection.reason });
-      this.helloRejectionValue = rejection;
-      this.lastErrorValue = describeHelloRejection(rejection);
+      this.recordHelloRejection(rejection);
       return;
     }
 
@@ -8810,6 +8842,22 @@ export class DaemonClientCore {
     }
   }
 
+  private recordHelloRejection(rejection: DaemonHelloRejection): void {
+    const auth = this.helloAuth;
+    if (
+      auth?.kind === "localCredential" &&
+      toAuthFailureReason(rejection) &&
+      this.refusedLocalCredential !== auth.token
+    ) {
+      this.refusedLocalCredential = auth.token;
+      this.retryAfterLocalCredentialRefusal = true;
+      return;
+    }
+    if (this.retryAfterLocalCredentialRefusal) return;
+    this.helloRejectionValue = rejection;
+    this.lastErrorValue = describeHelloRejection(rejection);
+  }
+
   private scheduleReconnect(input?: {
     failure?: Error;
     reason?: string;
@@ -8817,6 +8865,8 @@ export class DaemonClientCore {
     reasonCode?: string;
     // Attempt now instead of after the backoff delay. Failures of that attempt back off as usual.
     immediate?: boolean;
+    // Attempt now with other credentials, even on a client that does not reconnect.
+    retryAuth?: boolean;
   }): void {
     this.clearConnectionAttempt();
     if (this.reconnectTimeout) {
@@ -8860,6 +8910,17 @@ export class DaemonClientCore {
       return;
     }
     this.emitDisconnectedStateForReconnect(reason, input);
+    if (input?.retryAuth) {
+      void this.openConnectionAttempt("CONNECT_REQUEST");
+      return;
+    }
+    this.reconnectOrRejectConnect(reason, input);
+  }
+
+  private reconnectOrRejectConnect(
+    reason: string | undefined,
+    input: { failure?: Error; immediate?: boolean } | undefined,
+  ): void {
     if (!this.shouldReconnect || this.config.reconnect?.enabled === false) {
       this.rejectConnect(
         this.helloRejectionValue
