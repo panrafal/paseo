@@ -8,7 +8,11 @@ import { getIsElectron } from "@/constants/platform";
 import { useToast } from "@/contexts/toast-context";
 import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
 import type { Theme } from "@/styles/theme";
-import { openDesktopTarget, useDesktopOpenTargets } from "@/workspace/desktop-open-targets";
+import {
+  LOCAL_DESKTOP_OPEN_EXECUTION,
+  openDesktopTarget,
+  useDesktopOpenTargets,
+} from "@/workspace/desktop-open-targets";
 
 interface OpenInFileManagerMenuItemProps {
   serverId: string | null | undefined;
@@ -37,7 +41,8 @@ export function OpenInFileManagerMenuItem({
   const isLocalDaemon = useIsLocalDaemon(serverId ?? "");
   const workspacePath = path?.trim() ?? "";
   const { targets } = useDesktopOpenTargets({
-    isLocalExecution: isLocalDaemon && workspacePath.length > 0,
+    execution: isElectron && isLocalDaemon && workspacePath ? LOCAL_DESKTOP_OPEN_EXECUTION : null,
+    workspacePath,
   });
   const fileManagerTarget = targets.find((target) => target.kind === "file-manager");
 
