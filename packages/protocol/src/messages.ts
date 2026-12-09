@@ -5679,6 +5679,13 @@ export const AgentTimelineRetirementSchema = z.object({
   retireFromSeq: z.number().int().nonnegative(),
 });
 
+/**
+ * Timeline fetch failed for a reason retrying cannot fix. The agent's recorded
+ * working directory is gone (its worktree was removed), so the daemon cannot
+ * resume it to read history.
+ */
+export const AGENT_TIMELINE_ERROR_CWD_MISSING = "agent_cwd_missing";
+
 export const FetchAgentTimelineResponseMessageSchema = z.object({
   type: z.literal("fetch_agent_timeline_response"),
   payload: z.object({
@@ -5708,6 +5715,9 @@ export const FetchAgentTimelineResponseMessageSchema = z.object({
     /** Seq of the latest active provider_switch marker, or 0 if never switched. */
     activeSegmentStartSeq: z.number().int().nonnegative().optional(),
     error: z.string().nullable(),
+    // Set when the failure is expected and cannot succeed on retry, so clients
+    // can stop retrying. Absent on older daemons: treat that as retryable.
+    errorCode: z.string().optional(),
   }),
 });
 
