@@ -1234,9 +1234,8 @@ test("Cursor multi-candidate discovery recovers from a 401 via fetchWithFallback
     expect(reports[0]?.report).toMatchObject({
       status: "available",
       windows: [
-        expect.objectContaining({ id: "plan_usage", usedPct: 31.18 }),
-        expect.objectContaining({ id: "cursor_usage", usedPct: 18.5 }),
-        expect.objectContaining({ id: "third_party_usage", usedPct: 44.2 }),
+        expect.objectContaining({ id: "cursor_models", usedPct: 18.5 }),
+        expect.objectContaining({ id: "other_models", usedPct: 44.2 }),
       ],
     });
     expect(reports[0]?.loginErrors).toBeUndefined();
@@ -1318,9 +1317,8 @@ test("Cursor macOS discovery recovers from a stale desktop 401 via Keychain fall
     expect(reports[0]?.report).toMatchObject({
       status: "available",
       windows: [
-        expect.objectContaining({ id: "plan_usage", usedPct: 19.7 }),
-        expect.objectContaining({ id: "cursor_usage", usedPct: 18.9 }),
-        expect.objectContaining({ id: "third_party_usage", usedPct: 42.2 }),
+        expect.objectContaining({ id: "cursor_models", usedPct: 18.9 }),
+        expect.objectContaining({ id: "other_models", usedPct: 42.2 }),
       ],
     });
     expect(reports[0]?.loginErrors).toBeUndefined();
