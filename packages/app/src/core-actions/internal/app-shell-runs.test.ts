@@ -39,6 +39,10 @@ function createShell(state: ShellState = {}) {
     sidebarShortcutWorkspaceTargets: [...(state.sidebarTargets ?? SIDEBAR_TARGETS)],
   });
   const shell: AppShell = {
+    navigateRouteHistory: (direction) => {
+      did.push(["history", direction]);
+      return true;
+    },
     pathname: () => state.pathname ?? "/h/srv/workspace/ws-2",
     isMobile: () => state.isMobile ?? false,
     router: {
@@ -334,4 +338,10 @@ describe("chords on actions only a mounted surface runs", () => {
     expect(result.chordPending).toBe(false);
     expect(useKeyboardShortcutsStore.getState().commandCenterOpen).toBe(true);
   });
+});
+
+it.each(["back", "forward"] as const)("runs the %s history action", (direction) => {
+  const { actions, did } = createShell();
+  expect(actions.dispatch(`paseo/navigation.history.${direction}`)).toBe(true);
+  expect(did).toEqual([["history", direction]]);
 });

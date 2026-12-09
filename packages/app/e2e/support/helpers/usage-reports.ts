@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { UsageReportEntry } from "@getpaseo/protocol/messages";
+import type { CodexBankedResetOutcome, UsageReportEntry } from "@getpaseo/protocol/messages";
 import { daemonWsRoutePattern, wsRoutePatternForPort } from "./daemon-port";
 import { parseWsJsonFrame } from "./ws-frames";
 
@@ -39,6 +39,12 @@ interface UsageReportsFixtureOptions {
   providerUsageListOnly?: boolean;
   /** The host daemon's port; defaults to the E2E daemon. */
   port?: number;
+  /** Advertise and handle the Codex banked-reset action. */
+  supportsBankedResets?: boolean;
+  consume?: (request: {
+    creditId: string;
+    idempotencyKey: string;
+  }) => Promise<{ outcome: CodexBankedResetOutcome } | { error: string }>;
 }
 
 /**
@@ -69,6 +75,7 @@ function withUsageSupportFeature(
   enabled: boolean,
   providerUsageListOnly: boolean,
   usageSettingSupported: boolean,
+  bankedResets: boolean,
   usageReportUpdates?: boolean,
 ): string | null {
   const envelope = parseJson(message) as {
@@ -97,6 +104,7 @@ function withUsageSupportFeature(
           usageSources: enabled && !providerUsageListOnly,
           providerUsageList: enabled,
           ...(usageReportUpdates !== undefined ? { usageReportUpdates } : {}),
+          codexBankedResets: bankedResets,
         },
       },
     },
@@ -170,6 +178,44 @@ function trackUsageReportSubscriptionMessage(
   }
 }
 
+async function handleBankedResetRequest(
+  request: Record<string, unknown> | null,
+  requestId: unknown,
+  consume: UsageReportsFixtureOptions["consume"],
+  send: (message: string) => void,
+): Promise<boolean> {
+  if (request?.type !== "provider.codex.consume_banked_reset.request") return false;
+  if (
+    typeof requestId !== "string" ||
+    typeof request.creditId !== "string" ||
+    typeof request.idempotencyKey !== "string" ||
+    !consume
+  ) {
+    throw new Error("Unexpected banked reset request");
+  }
+  const result = await consume({
+    creditId: request.creditId,
+    idempotencyKey: request.idempotencyKey,
+  });
+  const response =
+    "error" in result
+      ? {
+          type: "rpc_error",
+          payload: {
+            requestId,
+            requestType: request.type,
+            error: result.error,
+            code: "codex_banked_reset_failed",
+          },
+        }
+      : {
+          type: "provider.codex.consume_banked_reset.response",
+          payload: { requestId, outcome: result.outcome },
+        };
+  send(JSON.stringify({ type: "session", message: response }));
+  return true;
+}
+
 export async function installUsageReportsFixture(
   page: Page,
   options: UsageReportsFixtureOptions,
@@ -195,6 +241,7 @@ export async function installUsageReportsFixture(
   const requestType = providerUsageListOnly
     ? "provider.usage.list.request"
     : "usage.list_reports.request";
+  const supportsBankedResets = options.supportsBankedResets ?? true;
 
   const route =
     options.port === undefined ? daemonWsRoutePattern() : wsRoutePatternForPort(`${options.port}`);
@@ -208,7 +255,7 @@ export async function installUsageReportsFixture(
       socketSubIds.clear();
     });
 
-    ws.onMessage((message) => {
+    ws.onMessage(async (message) => {
       const request = getSessionMessage(message);
       const requestId = request?.requestId;
       trackUsageReportSubscriptionMessage(
@@ -217,6 +264,12 @@ export async function installUsageReportsFixture(
         usageReportSubscriptions,
         socketSubIds,
       );
+      if (
+        await handleBankedResetRequest(request, requestId, options.consume, (response) =>
+          ws.send(response),
+        )
+      )
+        return;
       if (request?.type === requestType && typeof requestId === "string") {
         const listRequest: UsageListRequest = {
           forceRefresh: request.forceRefresh === true,
@@ -331,6 +384,7 @@ export async function installUsageReportsFixture(
               isUsageSupported(),
               providerUsageListOnly,
               options.usageSettingSupported ?? true,
+              supportsBankedResets,
               options.usageReportUpdates,
             )
           : null;

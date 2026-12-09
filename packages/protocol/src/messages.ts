@@ -84,6 +84,7 @@ export {
 } from "./notification-preferences.js";
 import { z } from "zod";
 import { defineSyncCollectionSchemas } from "./sync/schemas.js";
+import { NotifyRequestSchema, NotifyResponseSchema } from "./notify.js";
 import { TerminalActivitySchema } from "./terminal-activity.js";
 import { CLIENT_CAPS } from "./client-capabilities.js";
 import { AGENT_LIFECYCLE_STATUSES } from "./agent-lifecycle.js";
@@ -998,7 +999,7 @@ export const AgentStreamEventPayloadSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("attention_required"),
     provider: AgentProviderSchema,
-    reason: z.enum(["finished", "error", "permission"]),
+    reason: z.enum(["finished", "error", "permission", "notify"]),
     timestamp: z.string(),
     shouldNotify: z.boolean(),
     notification: z
@@ -1009,7 +1010,7 @@ export const AgentStreamEventPayloadSchema = z.discriminatedUnion("type", [
           serverId: z.string(),
           workspaceId: z.string().optional(),
           agentId: z.string(),
-          reason: z.enum(["finished", "error", "permission"]),
+          reason: z.enum(["finished", "error", "permission", "notify"]),
         }),
       })
       .optional(),
@@ -1300,6 +1301,11 @@ export const WorkspaceLabelListRequestSchema = z.object({
   requestId: z.string(),
   subscribe: z.object({ subscriptionId: z.string().optional() }).optional(),
   sync: WorkspaceLabelSyncCursorSchema.optional(),
+});
+export const WorkspaceLabelCreateRequestSchema = z.object({
+  type: z.literal("workspace.label.create.request"),
+  requestId: z.string(),
+  label: WorkspaceLabelDefinitionSchema,
 });
 export const WorkspaceLabelAssignmentSetRequestSchema = z.object({
   type: z.literal("workspace.label.assignment.set.request"),
@@ -2223,8 +2229,16 @@ export const ProviderInstallationUpdateSubscribeRequestMessageSchema = z.object(
   requestId: z.string(),
 });
 
+export const CodexBankedResetConsumeRequestMessageSchema = z.object({
+  type: z.literal("provider.codex.consume_banked_reset.request"),
+  creditId: z.string().min(1),
+  idempotencyKey: z.string().min(1),
+  requestId: z.string(),
+});
+
 export const ProviderUsageListRequestMessageSchema = z.object({
   type: z.literal("provider.usage.list.request"),
+  forceRefresh: z.boolean().optional(),
   requestId: z.string(),
 });
 
@@ -2897,6 +2911,15 @@ export const CheckoutPullRequestSchema = z.object({
 
 export const CheckoutPushRequestSchema = z.object({
   type: z.literal("checkout_push_request"),
+  cwd: z.string(),
+  // Push with --force-with-lease. A daemon without the checkoutDivergedSync feature ignores it and
+  // pushes normally.
+  forceWithLease: z.boolean().optional(),
+  requestId: z.string(),
+});
+
+export const CheckoutResetToUpstreamRequestSchema = z.object({
+  type: z.literal("checkout.reset_to_upstream.request"),
   cwd: z.string(),
   requestId: z.string(),
 });
@@ -3973,6 +3996,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   WorkspacePinSetRequestSchema,
   WorkspaceBaseBranchSetRequestSchema,
   WorkspaceLabelListRequestSchema,
+  WorkspaceLabelCreateRequestSchema,
   WorkspaceLabelAssignmentSetRequestSchema,
   WorkspaceLabelUpdateRequestSchema,
   WorkspaceLabelDeleteRequestSchema,
@@ -4041,6 +4065,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   ProviderInstallationUpdateRequestMessageSchema,
   ProviderInstallationUpdateSubscribeRequestMessageSchema,
   ProviderUsageListRequestMessageSchema,
+  CodexBankedResetConsumeRequestMessageSchema,
   UsageListReportsRequestMessageSchema,
   ResumeAgentRequestMessageSchema,
   ImportAgentRequestMessageSchema,
@@ -4082,6 +4107,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutPushRequestSchema,
   CheckoutRefreshRequestSchema,
   CheckoutDiscardChangesRequestSchema,
+  CheckoutResetToUpstreamRequestSchema,
   CheckoutPrCreateRequestSchema,
   CheckoutPrMergeRequestSchema,
   CheckoutForgeSetAutoMergeRequestSchema,
@@ -4163,6 +4189,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   ChatPostRequestSchema,
   ChatReadRequestSchema,
   ChatWaitRequestSchema,
+  NotifyRequestSchema,
   ScheduleCreateRequestSchema,
   ScheduleListRequestSchema,
   SpeechLocalModelsListRequestSchema,
@@ -4401,6 +4428,10 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(worktreeRefActions): added after v0.16.2, remove gate after 2027-11-19.
         // Hosts without it check out a change request even when asked to branch off it.
         worktreeRefActions: z.boolean().optional(),
+        // COMPAT(scheduleWorkspaceLabels): added in v0.7.3, remove after 2027-03-06.
+        scheduleWorkspaceLabels: z.boolean().optional(),
+        // COMPAT(workspaceLabelCreation): added in v0.7.3, remove after 2027-03-06.
+        workspaceLabelCreation: z.boolean().optional(),
         // COMPAT(workspaceSetupRun): added in v0.8.0, remove gate after 2027-09-02.
         workspaceSetupRun: z.boolean().optional(),
         // COMPAT(workspaceTerminals): added in v0.8.0, remove gate after 2027-09-05.
@@ -4530,6 +4561,8 @@ export const ServerInfoStatusPayloadSchema = z
         fileByteWrites: z.boolean().optional(),
         // COMPAT(providerUsageList): added in v0.1.98, drop the gate when daemon floor >= v0.1.98.
         providerUsageList: z.boolean().optional(),
+        // COMPAT(codexBankedResets): added in v0.7.3, remove after 2027-03-06.
+        codexBankedResets: z.boolean().optional(),
         // COMPAT(agentDetach): added in v0.1.98, remove gate after 2026-12-19 once daemon floor >= v0.1.98.
         agentDetach: z.boolean().optional(),
         // COMPAT(agentThinkingUpdate): added in v0.2.4, remove gate after 2027-01-28.
@@ -4654,6 +4687,9 @@ export const ServerInfoStatusPayloadSchema = z
         // Older hosts strip `role: "image"` from `uploaded_file` attachments and render them
         // as plain file-path text instead of vision blocks.
         uploadedImageAttachments: z.boolean().optional(),
+        // COMPAT(checkoutDivergedSync): added in v0.19.0, remove gate after 2027-06-03.
+        // Older daemons have no reset-to-upstream RPC and ignore forceWithLease on push.
+        checkoutDivergedSync: z.boolean().optional(),
       })
       .optional(),
   })
@@ -4929,6 +4965,17 @@ export const WorkspaceGitHubRuntimePayloadSchema = z
           .optional(),
         checksStatus: z.enum(["none", "pending", "success", "failure"]).optional(),
         reviewDecision: z.enum(["approved", "changes_requested", "pending"]).nullable().optional(),
+        // Latest verdict per reviewer. State stays open so a future verdict still parses.
+        reviews: z
+          .array(
+            z.object({
+              author: z.string(),
+              state: z.string(),
+            }),
+          )
+          .optional(),
+        // Position in a forge-native stack, 1 closest to the base branch. Absent when unstacked.
+        stack: z.object({ position: z.number(), size: z.number() }).optional(),
         repoOwner: z.string().optional(),
         repoName: z.string().optional(),
         github: z.unknown().optional(),
@@ -5275,6 +5322,10 @@ export const WorkspaceLabelUpdateSchema = z.object({
       seq: z.number().int().positive(),
     }),
   ]),
+});
+export const WorkspaceLabelCreateResponseSchema = z.object({
+  type: z.literal("workspace.label.create.response"),
+  payload: z.object({ requestId: z.string(), label: WorkspaceLabelDefinitionSchema }),
 });
 export const WorkspaceLabelAssignmentSetResponseSchema = z.object({
   type: z.literal("workspace.label.assignment.set.response"),
@@ -5630,6 +5681,13 @@ export const AgentTimelineRetirementSchema = z.object({
   retireFromSeq: z.number().int().nonnegative(),
 });
 
+/**
+ * Timeline fetch failed for a reason retrying cannot fix. The agent's recorded
+ * working directory is gone (its worktree was removed), so the daemon cannot
+ * resume it to read history.
+ */
+export const AGENT_TIMELINE_ERROR_CWD_MISSING = "agent_cwd_missing";
+
 export const FetchAgentTimelineResponseMessageSchema = z.object({
   type: z.literal("fetch_agent_timeline_response"),
   payload: z.object({
@@ -5659,6 +5717,9 @@ export const FetchAgentTimelineResponseMessageSchema = z.object({
     /** Seq of the latest active provider_switch marker, or 0 if never switched. */
     activeSegmentStartSeq: z.number().int().nonnegative().optional(),
     error: z.string().nullable(),
+    // Set when the failure is expected and cannot succeed on retry, so clients
+    // can stop retrying. Absent on older daemons: treat that as retryable.
+    errorCode: z.string().optional(),
   }),
 });
 
@@ -5916,7 +5977,7 @@ export const AgentAttentionRequiredMessageSchema = z.object({
   payload: z.object({
     subscriptionId: z.string().optional(),
     agentId: z.string(),
-    reason: z.enum(["finished", "error", "permission"]),
+    reason: z.enum(["finished", "error", "permission", "notify"]),
     timestamp: z.string(),
     shouldNotify: z.boolean(),
     notification: z
@@ -5927,7 +5988,7 @@ export const AgentAttentionRequiredMessageSchema = z.object({
           serverId: z.string(),
           workspaceId: z.string().optional(),
           agentId: z.string(),
-          reason: z.enum(["finished", "error", "permission"]),
+          reason: z.enum(["finished", "error", "permission", "notify"]),
         }),
       })
       .optional(),
@@ -6245,6 +6306,10 @@ export const DaemonGetPairingOfferResponseSchema = z.object({
       url: z.string(),
       qr: z.string().nullable().optional(),
       relayEnabled: z.boolean(),
+      // Absent from daemons whose pairing links never expire.
+      expiresAt: z.string().nullable().optional(),
+      // Time left when the daemon answered; clients time the link with their own clock.
+      expiresInMs: z.number().nullable().optional(),
     })
     .passthrough(),
 });
@@ -6770,6 +6835,16 @@ export const CheckoutGithubSetAutoMergeResponseSchema = z.object({
 
 export const CheckoutDiscardChangesResponseSchema = z.object({
   type: z.literal("checkout.discard_changes.response"),
+  payload: z.object({
+    cwd: z.string(),
+    success: z.boolean(),
+    error: CheckoutErrorSchema.nullable(),
+    requestId: z.string(),
+  }),
+});
+
+export const CheckoutResetToUpstreamResponseSchema = z.object({
+  type: z.literal("checkout.reset_to_upstream.response"),
   payload: z.object({
     cwd: z.string(),
     success: z.boolean(),
@@ -7672,6 +7747,30 @@ export const ProviderUsageDetailSchema = z.object({
   tone: ProviderUsageToneSchema.optional(),
 });
 
+export const CodexBankedResetSchema = z.object({
+  id: z.string(),
+  resetType: z.string(),
+  supportedByPlan: z.boolean().nullable(),
+  status: z.string(),
+  grantedAt: z.string(),
+  expiresAt: z.string().nullable(),
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+});
+
+export const CodexBankedResetsSchema = z.object({
+  availableCount: z.number().int().nonnegative(),
+  credits: z.array(CodexBankedResetSchema).nullable(),
+  error: z.string().nullable(),
+});
+
+export const CodexBankedResetOutcomeSchema = z.enum([
+  "reset",
+  "nothing_to_reset",
+  "no_credit",
+  "already_redeemed",
+]);
+
 export const ProviderUsageSchema = z.object({
   providerId: z.string(),
   displayName: z.string(),
@@ -7683,7 +7782,16 @@ export const ProviderUsageSchema = z.object({
   windows: z.array(ProviderUsageWindowSchema),
   balances: z.array(ProviderUsageBalanceSchema).optional(),
   details: z.array(ProviderUsageDetailSchema).optional(),
+  bankedResets: CodexBankedResetsSchema.optional(),
   error: z.string().nullable().optional(),
+});
+
+export const CodexBankedResetConsumeResponseMessageSchema = z.object({
+  type: z.literal("provider.codex.consume_banked_reset.response"),
+  payload: z.object({
+    requestId: z.string(),
+    outcome: CodexBankedResetOutcomeSchema,
+  }),
 });
 
 export const ProviderUsageListResponseMessageSchema = z.object({
@@ -7726,7 +7834,7 @@ const UsageErrorReportSchema = z.object({
   retryAt: z.iso.datetime().optional(),
 });
 export const UsageReportSchema = z.discriminatedUnion("status", [
-  AvailableUsageReportSchema,
+  AvailableUsageReportSchema.extend({ bankedResets: CodexBankedResetsSchema.optional() }),
   z.object({ status: z.literal("unavailable"), problem: UsageProblemSchema }),
   UsageErrorReportSchema,
 ]);
@@ -8440,6 +8548,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceUpdateMessageSchema,
   WorkspaceLabelListResponseSchema,
   WorkspaceLabelUpdateSchema,
+  WorkspaceLabelCreateResponseSchema,
   WorkspaceLabelAssignmentSetResponseSchema,
   WorkspaceLabelUpdateResponseSchema,
   WorkspaceLabelDeleteResponseSchema,
@@ -8557,6 +8666,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutPushResponseSchema,
   CheckoutRefreshResponseSchema,
   CheckoutDiscardChangesResponseSchema,
+  CheckoutResetToUpstreamResponseSchema,
   CheckoutPrCreateResponseSchema,
   CheckoutPrMergeResponseSchema,
   CheckoutForgeSetAutoMergeResponseSchema,
@@ -8611,6 +8721,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   ProviderInstallationUpdateClearedMessageSchema,
   ProviderUsageListResponseMessageSchema,
   UsageListReportsUpdateMessageSchema,
+  CodexBankedResetConsumeResponseMessageSchema,
   UsageListReportsResponseMessageSchema,
   ListCommandsResponseSchema,
   ListTerminalsResponseSchema,
@@ -8630,6 +8741,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   ChatPostResponseSchema,
   ChatReadResponseSchema,
   ChatWaitResponseSchema,
+  NotifyResponseSchema,
   ScheduleCreateResponseSchema,
   ScheduleListResponseSchema,
   SpeechLocalModelsListResponseSchema,
@@ -8832,6 +8944,9 @@ export type ProviderInstallationUpdateCleared = Omit<
   z.infer<typeof ProviderInstallationUpdateClearedMessageSchema>["payload"],
   "subscriptionId"
 >;
+export type CodexBankedReset = z.infer<typeof CodexBankedResetSchema>;
+export type CodexBankedResets = z.infer<typeof CodexBankedResetsSchema>;
+export type CodexBankedResetOutcome = z.infer<typeof CodexBankedResetOutcomeSchema>;
 export type ProviderUsageTone = z.infer<typeof ProviderUsageToneSchema>;
 export type UsageProblem = z.infer<typeof UsageProblemSchema>;
 export type UsageReport = z.infer<typeof UsageReportSchema>;
@@ -8992,6 +9107,8 @@ export type CheckoutRefreshRequest = z.infer<typeof CheckoutRefreshRequestSchema
 export type CheckoutRefreshResponse = z.infer<typeof CheckoutRefreshResponseSchema>;
 export type CheckoutDiscardChangesRequest = z.infer<typeof CheckoutDiscardChangesRequestSchema>;
 export type CheckoutDiscardChangesResponse = z.infer<typeof CheckoutDiscardChangesResponseSchema>;
+export type CheckoutResetToUpstreamRequest = z.infer<typeof CheckoutResetToUpstreamRequestSchema>;
+export type CheckoutResetToUpstreamResponse = z.infer<typeof CheckoutResetToUpstreamResponseSchema>;
 export type CheckoutCommitFile = z.infer<typeof CheckoutCommitFileSchema>;
 export type CheckoutCommit = z.infer<typeof CheckoutCommitSchema>;
 export type CheckoutCommitsListRequest = z.infer<typeof CheckoutCommitsListRequestSchema>;

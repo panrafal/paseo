@@ -73,6 +73,7 @@ function setup() {
   useSessionStore.getState().updateSessionClient(SERVER_ID, daemon as unknown as DaemonClient);
   const tabs = createWorkspaceTabClose({
     confirm: dialog.confirm,
+    confirmTerminalClose: dialog.confirm,
     reportError: (message) => errors.push(message),
     getClient: () => (connected ? (daemon as unknown as DaemonClient) : null),
     queryClient,

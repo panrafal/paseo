@@ -3,7 +3,7 @@ import type {
   ToolCallDetail,
   ToolCallIconName,
 } from "@getpaseo/protocol/agent-types";
-import { isPaseoToolName } from "@getpaseo/protocol/tool-name-normalization";
+import { isPaseoToolName, isSubAgentToolName } from "@getpaseo/protocol/tool-name-normalization";
 
 export type ToolCallIcon = ToolCallIconName | "paseo";
 
@@ -42,7 +42,7 @@ export function resolveToolCallIconName(
   if (isPaseoToolName(lowerName, mcp)) {
     return "paseo";
   }
-  if (lowerName === "task") {
+  if (isSubAgentToolName(lowerName)) {
     return "bot";
   }
 
