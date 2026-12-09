@@ -1262,6 +1262,71 @@ test("uses a local credential over a saved password when the desktop bridge prov
   });
 });
 
+function createLocalCredentialRefusalHarness(tokens: string[]) {
+  const mocks = [createMockTransport(), createMockTransport(), createMockTransport()];
+  const transportFactory = vi.fn(() => mocks[transportFactory.mock.calls.length - 1].transport);
+  let reads = 0;
+  const client = new DaemonClient({
+    url: "ws://test",
+    clientId: "desktop-managed-restart",
+    password: "saved-password",
+    localCredential: async () => tokens[Math.min(reads++, tokens.length - 1)],
+    reconnect: { enabled: false },
+    transportFactory,
+  });
+  clients.push(client);
+  const refuse = (index: number) => {
+    mocks[index].triggerMessage(
+      JSON.stringify({ type: "hello.rejected", reason: "incorrect_password" }),
+    );
+    mocks[index].triggerClose({ code: 4003, reason: "Incorrect password" });
+  };
+  const open = async (index: number) => {
+    await vi.waitFor(() => expect(transportFactory).toHaveBeenCalledTimes(index + 1));
+    mocks[index].triggerOpen({ preserveSent: true });
+  };
+  const helloAuth = (index: number) => JSON.parse(assertStr(mocks[index].sent[0])).auth;
+  return { client, refuse, open, helloAuth, transportFactory };
+}
+
+test("retries with the saved password when the daemon refuses a stale local credential", async () => {
+  const harness = createLocalCredentialRefusalHarness(["stale-token"]);
+  const connected = harness.client.connect();
+  await harness.open(0);
+  await connected;
+  harness.refuse(0);
+  await harness.open(1);
+
+  expect(harness.helloAuth(1)).toEqual({ kind: "password", password: "saved-password" });
+  expect(harness.client.helloRejection).toBeNull();
+});
+
+test("retries with the rewritten local credential after the daemon refuses the old one", async () => {
+  const harness = createLocalCredentialRefusalHarness(["stale-token", "fresh-token"]);
+  const connected = harness.client.connect();
+  await harness.open(0);
+  await connected;
+  harness.refuse(0);
+  await harness.open(1);
+
+  expect(harness.helloAuth(1)).toEqual({ kind: "localCredential", token: "fresh-token" });
+  expect(harness.client.helloRejection).toBeNull();
+});
+
+test("reports the rejection when the saved password is refused after a stale local credential", async () => {
+  const harness = createLocalCredentialRefusalHarness(["stale-token"]);
+  const connected = harness.client.connect();
+  await harness.open(0);
+  await connected;
+  harness.refuse(0);
+  await harness.open(1);
+  harness.refuse(1);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  expect(harness.client.authFailureReason).toBe("incorrect_password");
+  expect(harness.transportFactory).toHaveBeenCalledTimes(2);
+});
+
 test("uses the saved host password when the desktop bridge has no credential for the target", async () => {
   const mock = createMockTransport();
   const transportFactory = vi.fn(() => mock.transport);

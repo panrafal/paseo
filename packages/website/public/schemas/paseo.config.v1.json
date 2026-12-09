@@ -243,6 +243,10 @@
               "description": "Admit only relay clients that negotiate protected endpoint security (replay protection). Defaults to true; set to false to allow legacy relay clients.",
               "type": "boolean"
             },
+            "deviceAuth": {
+              "description": "Require relay clients to pair with a one-time link and present a device credential.",
+              "type": "boolean"
+            },
             "endpoint": {
               "type": "string"
             },
