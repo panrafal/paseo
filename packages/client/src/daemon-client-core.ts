@@ -5833,12 +5833,17 @@ export class DaemonClientCore {
     });
   }
 
-  async checkoutPush(cwd: string, requestId?: string): Promise<CheckoutPushPayload> {
+  async checkoutPush(
+    cwd: string,
+    requestId?: string,
+    options?: { forceWithLease?: boolean },
+  ): Promise<CheckoutPushPayload> {
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
         type: "checkout_push_request",
         cwd,
+        ...(options?.forceWithLease ? { forceWithLease: true } : {}),
       },
       responseType: "checkout_push_response",
     });
@@ -6536,6 +6541,14 @@ export class DaemonClientCore {
   ): Promise<CorrelatedResponsePayload<"checkout.discard_changes.response">> {
     return this.sendNamespacedCorrelatedSessionRequest<"checkout.discard_changes.response">({
       message: { type: "checkout.discard_changes.request", cwd, paths: input.paths },
+    });
+  }
+
+  async checkoutResetToUpstream(
+    cwd: string,
+  ): Promise<CorrelatedResponsePayload<"checkout.reset_to_upstream.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"checkout.reset_to_upstream.response">({
+      message: { type: "checkout.reset_to_upstream.request", cwd },
     });
   }
 

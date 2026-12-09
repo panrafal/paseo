@@ -946,6 +946,11 @@ export const ko: TranslationResources = {
           pending: "커밋하는 중...",
           success: "커밋됨",
         },
+        commitAndPush: {
+          label: "커밋 후 푸시",
+          pending: "커밋하고 푸시하는 중...",
+          success: "커밋 후 푸시됨",
+        },
         pull: {
           label: "풀",
           pending: "가져오는 중...",
@@ -960,6 +965,24 @@ export const ko: TranslationResources = {
           label: "풀 후 푸시",
           pending: "가져온 뒤 푸시하는 중...",
           success: "가져온 뒤 푸시됨",
+        },
+        resetToUpstream: {
+          label: "origin으로 재설정",
+          pending: "재설정 중...",
+          success: "origin으로 재설정함",
+          confirmTitle: "origin으로 재설정할까요?",
+          confirmMessage:
+            "이 브랜치와 업스트림이 모두 변경되었습니다. 재설정하면 로컬 커밋과 커밋하지 않은 변경 사항이 삭제되고 이 브랜치가 업스트림과 같아집니다.",
+          confirm: "재설정",
+        },
+        forcePush: {
+          label: "origin에 강제 푸시",
+          pending: "강제 푸시 중...",
+          success: "강제 푸시함",
+          confirmTitle: "origin에 강제 푸시할까요?",
+          confirmMessage:
+            "이 브랜치와 업스트림이 모두 변경되었습니다. 강제 푸시하면 업스트림 브랜치가 로컬 커밋으로 바뀌고 업스트림에만 있는 커밋은 제거됩니다. 마지막 fetch 이후 업스트림이 변경되었다면 푸시가 거부됩니다.",
+          confirm: "강제 푸시",
         },
         viewPr: "PR 보기",
         viewPr_mr: "MR 보기",
@@ -1014,6 +1037,8 @@ export const ko: TranslationResources = {
           pullUpToDate: "이 브랜치가 이미 최신 상태이므로 풀을 사용할 수 없습니다",
           pushNoRemote:
             "이 브랜치가 아직 원격에 연결되어 있지 않아 여기서 푸시를 사용할 수 없습니다",
+          commitAndPushNoRemote:
+            "이 브랜치가 아직 원격에 연결되지 않아 커밋 후 푸시를 사용할 수 없습니다",
           pushBehind: "먼저 가져와야 할 최신 변경 사항이 있어 아직 푸시를 사용할 수 없습니다",
           pushNothing: "새로 보낼 항목이 없어 푸시를 사용할 수 없습니다",
           pushUpstreamGone: "이 브랜치가 추적하는 브랜치가 더 이상 없어 푸시를 사용할 수 없습니다",
@@ -1054,9 +1079,12 @@ export const ko: TranslationResources = {
         },
         toasts: {
           failedCommit: "커밋하지 못했습니다",
+          failedCommitAndPush: "커밋 후 푸시하지 못했습니다",
           failedPull: "가져오지 못했습니다",
           failedPush: "푸시하지 못했습니다",
           failedPullAndPush: "풀 후 푸시하지 못했습니다",
+          failedResetToUpstream: "origin으로 재설정하지 못했습니다",
+          failedForcePush: "강제 푸시하지 못했습니다",
           failedCreatePr: "PR을 생성하지 못했습니다",
           failedMergePr: "PR을 병합하지 못했습니다",
           failedEnableAutoMerge: "자동 병합을 사용 설정하지 못했습니다",
