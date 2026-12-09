@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-store";
-import { buildWorkspaceStructureProjects, createProjectViewKey } from "./workspace-structure";
+import {
+  buildWorkspaceStructureProjects,
+  createProjectViewKey,
+  resolveHostProjectViewKey,
+} from "./workspace-structure";
 
 function project(input: {
   id: string;
@@ -224,4 +228,45 @@ test("time ties use workspace identity so renaming cannot move Created rows", ()
   expect(
     buildWorkspaceStructureProjects({ sessions, workspaceSort: "created" })[0].workspaceKeys,
   ).toEqual(["h:a", "h:b"]);
+});
+
+describe("resolveHostProjectViewKey", () => {
+  test("gives each host project the view key the structure gives it", () => {
+    const shared = "remote:github.com/acme/app";
+    const sessions = [
+      {
+        serverId: "host-a",
+        projects: [
+          project({ id: "prj_shared", key: shared, root: "/a/app" }),
+          project({ id: "prj_clone_one", key: "remote:github.com/acme/lib", root: "/a/one" }),
+          project({ id: "prj_clone_two", key: "remote:github.com/acme/lib", root: "/a/two" }),
+          project({ id: "prj_local", key: null, root: "/a/local" }),
+        ],
+        workspaces: [],
+      },
+      {
+        serverId: "host-b",
+        projects: [project({ id: "prj_b", key: shared, root: "/b/app" })],
+        workspaces: [],
+      },
+    ];
+    const viewKeyByPlacement = new Map<string, string>();
+    for (const item of buildWorkspaceStructureProjects({ sessions })) {
+      for (const host of item.hosts) {
+        viewKeyByPlacement.set(`${host.serverId}:${host.projectId}`, item.viewKey);
+      }
+    }
+
+    for (const session of sessions) {
+      for (const hostProject of session.projects) {
+        expect(
+          resolveHostProjectViewKey({
+            serverId: session.serverId,
+            project: hostProject,
+            hostProjects: session.projects,
+          }),
+        ).toBe(viewKeyByPlacement.get(`${session.serverId}:${hostProject.projectId}`));
+      }
+    }
+  });
 });

@@ -130,6 +130,31 @@ export function createProjectViewKey(
     : JSON.stringify([identity.serverId, identity.projectId]);
 }
 
+/**
+ * The view key `buildWorkspaceStructureProjects` gives one host's project, for a surface that
+ * draws that project alone. A generated project icon takes its color from this key, so both
+ * have to agree.
+ */
+export function resolveHostProjectViewKey(input: {
+  serverId: string;
+  project: ProjectDescriptor;
+  hostProjects: Iterable<ProjectDescriptor>;
+}): string {
+  const sharedKey = input.project.projectKey ?? null;
+  if (sharedKey !== null) {
+    let count = 0;
+    for (const project of input.hostProjects) {
+      if (project.projectKey === sharedKey) count += 1;
+    }
+    if (count === 1) return createProjectViewKey({ kind: "equivalence", projectKey: sharedKey });
+  }
+  return createProjectViewKey({
+    kind: "placement",
+    serverId: input.serverId,
+    projectId: input.project.projectId,
+  });
+}
+
 function allocatePlacementViewKey(
   allocatedViewKeys: Set<string>,
   serverId: string,
