@@ -1203,6 +1203,30 @@ describe("shortcut sections", () => {
     expect(macRow?.chord).not.toBeNull();
   });
 
+  it.each([
+    ["ArrowLeft", "back", "historyBack"],
+    ["ArrowRight", "forward", "historyForward"],
+  ] as const)("lists and resolves the %s history binding", (key, direction, label) => {
+    const action = `paseo/navigation.history.${direction}`;
+    const bindingId = `navigation-history-${direction}`;
+    const sections = sectionsFor({ isMac: true, usesDesktopBindings: true });
+    expect(findRow(sections, action)).toMatchObject({
+      binding: { id: bindingId },
+      label: `t:settings.shortcuts.help.${label}`,
+      chord: null,
+    });
+
+    const event = { key, code: key, ctrlKey: true, altKey: true };
+    const overrides = { [bindingId]: `Ctrl+Alt+${key}` };
+    expect(resolveShortcut({ event, overrides }).match?.action).toBe(action);
+    expect(
+      resolveShortcut({ event, overrides, context: { focusScope: "terminal" } }).match?.action,
+    ).toBe(action);
+    expect(
+      resolveShortcut({ event, overrides, context: { commandCenterOpen: true } }).match,
+    ).toBeNull();
+  });
+
   it("does not expose Enter send behavior as rebindable shortcut rows", () => {
     const rows = sectionsFor({ isMac: true, usesDesktopBindings: true }).flatMap(
       (section) => section.rows,
