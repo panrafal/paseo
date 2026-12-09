@@ -188,15 +188,21 @@ export class UsageSourceRegistry {
     for (const reports of this.defaultsByScope.values()) deletePrefixed(reports, prefix);
     for (const agent of this.byAgent.values()) deletePrefixed(agent.reports, prefix);
     deletePrefixed(this.known, prefix);
+    this.invalidateSource(id);
+    this.observedAgents.clear();
+    this.byTarget.clear();
+    this.targetDiscovery.clear();
+  }
+
+  /** Discard cached and in-flight reads so the next request observes source-side mutations. */
+  invalidateSource(id: string): void {
+    const prefix = `${id}:`;
     deletePrefixed(this.cache, prefix);
     deletePrefixed(this.successful, prefix);
     deletePrefixed(this.pending, prefix);
     deletePrefixed(this.failures, prefix);
     deletePrefixed(this.backoff, prefix);
     this.clearPrefixedBackoffTimers(prefix);
-    this.observedAgents.clear();
-    this.byTarget.clear();
-    this.targetDiscovery.clear();
   }
 
   /** Called with each report the registry updates on its own, outside any list request. */
@@ -1171,9 +1177,11 @@ export class UsageSourceRegistry {
     return merged;
   }
 
-  // COMPAT(providerUsageList): added in v0.1.98, remove after 2027-03-26.
-  async listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }> {
-    const reports = await this.listReports();
+  // COMPAT(providerUsageList): added in v0.9.3, remove after 2027-03-26.
+  async listLegacyUsage(
+    options: { forceRefresh?: boolean } = {},
+  ): Promise<{ fetchedAt: string; providers: ProviderUsage[] }> {
+    const reports = await this.listReports(options);
     return {
       fetchedAt: reports.length
         ? reports.reduce(
@@ -1244,9 +1252,8 @@ export class UsageSourceRegistry {
       }
       return Promise.resolve(promoted);
     }
-    const request = (async () => {
-      const fetchedAt = new Date(this.now()).toISOString();
-      const outcome = await this.fetchWithFallback(known, discoveredReports);
+    const fetchedAt = new Date(this.now()).toISOString();
+    const request = this.fetchWithFallback(known, discoveredReports).then((outcome) => {
       const completedMs = this.now();
       const completedAt = new Date(completedMs).toISOString();
       const scheduled =
@@ -1291,10 +1298,8 @@ export class UsageSourceRegistry {
           entry.lastSuccessful = priorSuccessful;
         }
       }
-      if (
-        this.sources.get(known.source.id) === known.source &&
-        this.activeCacheKeys().has(cacheKey)
-      ) {
+      // Invalidation removes the pending request before a fresh read can take its place.
+      if (this.pending.get(cacheKey) === request && this.activeCacheKeys().has(cacheKey)) {
         if (!transient && entry.report.status === "available") {
           this.successful.set(cacheKey, {
             fetchedAt: completedAt,
@@ -1316,7 +1321,7 @@ export class UsageSourceRegistry {
         this.writeCache(cacheKey, entry, known.source);
       }
       return entry;
-    })();
+    });
     this.pending.set(cacheKey, request);
     void request.finally(() => {
       if (this.pending.get(cacheKey) === request) this.pending.delete(cacheKey);
