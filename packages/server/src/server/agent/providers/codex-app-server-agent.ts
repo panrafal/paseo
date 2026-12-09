@@ -5383,7 +5383,7 @@ export class CodexAppServerAgentSession implements AgentSession {
       sessionId: this.savedCurrentThreadId(),
       model: this.config.model ?? null,
       thinkingOptionId: normalizeCodexThinkingOptionId(this.config.thinkingOptionId) ?? null,
-      modeId: this.currentMode ?? null,
+      modeId: this.reportedModeId(),
       extra: this.resolvedCollaborationMode
         ? { collaborationMode: this.resolvedCollaborationMode.name }
         : undefined,
@@ -5400,7 +5400,14 @@ export class CodexAppServerAgentSession implements AgentSession {
   }
 
   async getCurrentMode(): Promise<string | null> {
-    return this.currentMode ?? null;
+    return this.reportedModeId();
+  }
+
+  // Without a Paseo mode, Codex runs on its own approval and sandbox config, so no mode is in
+  // effect. Reporting the "auto" fallback would let the manager store it as the agent's mode
+  // and turn it into an explicit override when the session is resumed.
+  private reportedModeId(): string | null {
+    return this.hasWorkflowModeOverride ? this.currentMode : null;
   }
 
   async setMode(modeId: string): Promise<void | AgentProviderNotice> {

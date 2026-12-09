@@ -3699,6 +3699,104 @@ describe("Codex app-server provider", () => {
     }
   });
 
+  // Each Codex turn below runs on its own fake app-server, so the turn/start it reads is the
+  // one that runtime sent.
+  async function runCodexTurn(
+    codex: ReturnType<typeof createReopenableCodexAgent>,
+    prompt: string,
+  ): Promise<unknown> {
+    const run = codex.manager.runAgent(codex.agentId, prompt);
+    const appServer = codex.latestAppServer();
+    const turnStart = await appServer.waitForTurnStart();
+    appServer.startsTurn({ threadId: "saved-thread" });
+    appServer.completeTurn({ threadId: "saved-thread" });
+    await run;
+    return turnStart;
+  }
+
+  async function withStoredCodexAgent(
+    body: (
+      codex: ReturnType<typeof createReopenableCodexAgent>,
+      storage: AgentStorage,
+    ) => Promise<void>,
+  ): Promise<void> {
+    const artifactDir = path.resolve(process.cwd(), "../../.artifacts");
+    mkdirSync(artifactDir, { recursive: true });
+    const dir = await mkdtemp(path.join(artifactDir, "codex-mode-"));
+    const storage = new AgentStorage(dir, createTestLogger());
+    const codex = createReopenableCodexAgent({}, storage);
+    try {
+      await body(codex, storage);
+    } finally {
+      if (codex.manager.getAgent(codex.agentId)) await codex.manager.closeAgent(codex.agentId);
+      await storage.flush();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // Reopens the agent the way a cold load does: from its stored record alone.
+  async function reopenFromStorage(
+    codex: ReturnType<typeof createReopenableCodexAgent>,
+    storage: AgentStorage,
+  ) {
+    await storage.flush();
+    const saved = (await storage.get(codex.agentId))!;
+    await codex.manager.closeAgent(codex.agentId);
+    await codex.manager.resumeAgentFromPersistence(
+      saved.persistence!,
+      {
+        provider: "codex",
+        cwd: saved.cwd,
+        modeId: saved.lastModeId ?? saved.config?.modeId ?? undefined,
+      },
+      codex.agentId,
+    );
+    return saved;
+  }
+
+  test("an agent without a mode keeps Codex's own approval and sandbox config across reloads and resumes", async () => {
+    await withStoredCodexAgent(async (codex, storage) => {
+      const { modeId: _modeId, ...config } = codex.config;
+      await codex.manager.resumeAgentFromPersistence(codex.handle, config, codex.agentId);
+      const workflowPolicy = ["approvalPolicy", "sandboxPolicy", "approvalsReviewer"];
+      const expectNoWorkflowPolicy = (turnStart: unknown) => {
+        for (const key of workflowPolicy) expect(turnStart).not.toHaveProperty(key);
+      };
+
+      expectNoWorkflowPolicy(await runCodexTurn(codex, "first"));
+
+      await codex.manager.reloadAgentSession(codex.agentId);
+      expectNoWorkflowPolicy(await runCodexTurn(codex, "after reload"));
+
+      const saved = await reopenFromStorage(codex, storage);
+      expectNoWorkflowPolicy(await runCodexTurn(codex, "after resume"));
+      expect(saved.lastModeId ?? null).toBeNull();
+      expect(saved.config?.modeId).toBeUndefined();
+      expect(saved.persistence?.metadata?.modeId).toBeUndefined();
+      expect(codex.manager.getAgent(codex.agentId)?.currentModeId).toBeNull();
+    });
+  });
+
+  test("an agent's explicit mode survives reloads and resumes", async () => {
+    await withStoredCodexAgent(async (codex, storage) => {
+      const { modeId: _modeId, ...config } = codex.config;
+      await codex.manager.resumeAgentFromPersistence(codex.handle, config, codex.agentId);
+      await codex.manager.setAgentMode(codex.agentId, "full-access");
+      const fullAccess = { approvalPolicy: "never", sandboxPolicy: { type: "dangerFullAccess" } };
+
+      expect(await runCodexTurn(codex, "first")).toMatchObject(fullAccess);
+
+      await codex.manager.reloadAgentSession(codex.agentId);
+      expect(await runCodexTurn(codex, "after reload")).toMatchObject(fullAccess);
+
+      const saved = await reopenFromStorage(codex, storage);
+      expect(saved.lastModeId).toBe("full-access");
+      expect(saved.persistence?.metadata?.modeId).toBe("full-access");
+      expect(await runCodexTurn(codex, "after resume")).toMatchObject(fullAccess);
+      expect(codex.manager.getAgent(codex.agentId)?.currentModeId).toBe("full-access");
+    });
+  });
+
   test("closes Codex app-server when an interactive resume fails", async () => {
     const appServer = createFakeCodexAppServer({
       "thread/resume": () => Promise.reject(new Error("thread resume failed")),
