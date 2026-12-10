@@ -1163,6 +1163,8 @@ describe("ScheduleService", () => {
       },
       now: () => now,
     });
+    await service.start();
+    onTestFinished(() => service.stop());
     const input: CreateScheduleInput = {
       prompt: "Review",
       cadence: { type: "every", everyMs: 60_000 },
