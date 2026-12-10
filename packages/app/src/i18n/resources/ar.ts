@@ -98,6 +98,7 @@ export const ar: TranslationResources = {
       workspacePlaceholder: "البحث في مساحات العمل...",
       actionPlaceholder: "البحث في الإجراءات...",
       searchingFiles: "جارٍ البحث في الملفات...",
+      clearSearch: "مسح البحث",
       noMatches: "لا توجد مباريات",
       actions: "الإجراءات",
       agent: "الوكيل",
@@ -1473,6 +1474,9 @@ export const ar: TranslationResources = {
     pinned: {
       title: "المثبتة",
     },
+    plugins: {
+      title: "الإضافات",
+    },
     host: {
       noHost: "لا مضيف",
       switchTitle: "تبديل المضيف",
@@ -1484,6 +1488,7 @@ export const ar: TranslationResources = {
       hosts: "المضيفون",
       settings: "إعدادات",
       closeSidebar: "إغلاق الشريط الجانبي",
+      more: "المزيد",
       moreActions: "المزيد من الإجراءات",
     },
     footer: {
@@ -3250,6 +3255,7 @@ export const ar: TranslationResources = {
           midnight: "منتصف الليل",
           claude: "كلود",
           ghostty: "شبحي",
+          nikus: "Nikus",
           pureBlack: "أسود خالص",
           auto: "نظام",
         },
@@ -3276,6 +3282,16 @@ export const ar: TranslationResources = {
           title: "التذييل",
           description:
             "اختر الصفوف التي تظهر أسفل الشريط الجانبي وترتيبها. يظهر «إضافة مشروع» وصف الأيقونات دائمًا",
+        },
+        listTop: {
+          title: "أعلى القائمة",
+          description: "عند الإيقاف، ينتقل الاستخدام إلى قائمة المزيد",
+        },
+        plugins: {
+          title: "الإضافات",
+        },
+        more: {
+          title: "قائمة المزيد",
         },
         moveUp: "نقل لأعلى",
         moveDown: "نقل لأسفل",

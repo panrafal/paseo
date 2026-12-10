@@ -22,6 +22,7 @@ import { resolvePreferredEditorId, usePreferredEditor } from "@/hooks/use-prefer
 import { openExternalUrl } from "@/utils/open-external-url";
 import { isAbsolutePath } from "@/utils/path";
 import { isWeb } from "@/constants/platform";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { openDesktopTarget, useDesktopOpenTargets } from "@/workspace/desktop-open-targets";
 import { resolveWorkspaceFilePaths, type WorkspaceFileLocation } from "@/workspace/file-open";
 import { openClientHostSettings } from "@/navigation/settings-navigation";
@@ -263,13 +264,15 @@ export function WorkspaceOpenInEditorButton({
     [handleOpenTarget, t, toast, updatePreferredEditor],
   );
 
+  const isCompact = useIsCompactFormFactor();
   const primaryPressableStyle = useCallback(
     ({ pressed, hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
       hideLabels ? styles.splitButtonPrimaryIconOnly : styles.splitButtonPrimary,
+      !hideLabels && (isCompact ? styles.splitButtonPrimaryCompact : styles.splitButtonPrimaryWide),
       (Boolean(hovered) || pressed) && styles.splitButtonPrimaryHovered,
       openMutation.isPending && styles.splitButtonPrimaryDisabled,
     ],
-    [hideLabels, openMutation.isPending],
+    [hideLabels, isCompact, openMutation.isPending],
   );
 
   const caretTriggerStyle = useCallback(
@@ -365,12 +368,14 @@ const styles = StyleSheet.create((theme) => ({
     overflow: "hidden",
   },
   splitButtonPrimary: {
-    paddingHorizontal: {
-      xs: theme.spacing[3],
-      md: theme.spacing[2],
-    },
     justifyContent: "center",
     position: "relative",
+  },
+  splitButtonPrimaryCompact: {
+    paddingHorizontal: theme.spacing[3],
+  },
+  splitButtonPrimaryWide: {
+    paddingHorizontal: theme.spacing[2],
   },
   splitButtonPrimaryIconOnly: {
     width: HEADER_CONTROL_HEIGHT,

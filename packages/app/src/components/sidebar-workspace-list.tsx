@@ -1,5 +1,10 @@
 import { useWorkspaceRowPress } from "../../modules/paseo-press-feedback";
-import { SIDEBAR_CONTENT_END_INSET } from "@/components/sidebar/sidebar-metrics";
+import {
+  SIDEBAR_CONTENT_END_INSET,
+  SIDEBAR_ROW_PADDING,
+  SIDEBAR_TRAILING_CONTROL_BOXES,
+  SIDEBAR_TRAILING_CONTROL_GAP,
+} from "@/components/sidebar/sidebar-metrics";
 import { SidebarToastStage } from "@/components/sidebar/sidebar-toast-region";
 import { PressHighlight as Pressable } from "@/components/ui/press-highlight";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -29,9 +34,12 @@ import { useTranslation } from "react-i18next";
 import { router, usePathname, type Href } from "expo-router";
 import {
   navigateToWorkspace,
-  useActiveWorkspaceSelection,
   type ActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
+import {
+  useSidebarSelectedWorkspace,
+  useSidebarWorkspaceHighlightEnabled,
+} from "@/components/sidebar/sidebar-selected-workspace";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { density, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
@@ -63,11 +71,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { showsSidebarServiceStatus } from "@/constants/presentation";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { useProjectIcons } from "@/projects/icons";
-import {
-  buildNewWorkspaceRoute,
-  buildProjectSettingsRoute,
-  parseHostWorkspaceRouteFromPathname,
-} from "@/utils/host-routes";
+import { buildNewWorkspaceRoute, buildProjectSettingsRoute } from "@/utils/host-routes";
 import {
   shouldShowSidebarHostLabels,
   useSidebarProjectStatusBucket,
@@ -95,8 +99,8 @@ import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visua
 import { SidebarGroupChevron, sidebarGroupStyles } from "@/components/sidebar/sidebar-group-header";
 import { useToast } from "@/contexts/toast-context";
 import {
-  SidebarListExtentProvider,
   SidebarListScroll,
+  useSidebarListBottomInsets,
   useSidebarGroupReveal,
 } from "@/components/sidebar/sidebar-list-scroll";
 import { SidebarArchivedGroup } from "@/sidebar-archived-group";
@@ -263,6 +267,8 @@ interface SidebarWorkspaceListProps {
   /** Gesture ref for coordinating with parent gestures (e.g., sidebar close) */
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  /** Scrolls ahead of the Pinned section. */
+  leading?: ReactNode;
 }
 
 interface ProjectHeaderRowProps {
@@ -1995,6 +2001,7 @@ export function SidebarWorkspaceList({
   onImportSession,
   parentGestureRef,
   dragGestureHostActive,
+  leading,
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
   const hosts = useHosts();
@@ -2004,6 +2011,9 @@ export function SidebarWorkspaceList({
     setSpace(event.nativeEvent.layout.height);
   }, []);
   const rowItems = useSidebarRowItems();
+  const isCompact = useIsCompactFormFactor();
+  const { toasts: toastsEnd } = useSidebarListBottomInsets();
+  const toastAreaStyle = useMemo(() => [styles.toastArea, { bottom: toastsEnd }], [toastsEnd]);
   // Host badge visibility is a lattice, not three competing switches: this gate is the global
   // "off", `shouldShowSidebarHostLabels` is the automatic "there is only one host so it says
   // nothing", and each host's own `badgeDisplay` decides name vs icon vs hidden. Turning the
@@ -2073,6 +2083,7 @@ export function SidebarWorkspaceList({
         sidebarFilterEmpty={sidebarFilterEmpty}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
+        leading={leading}
       />
     ) : (
       <ProjectModeList
@@ -2097,15 +2108,21 @@ export function SidebarWorkspaceList({
         supportsPinningByServerId={supportsPinningByServerId}
         onToggleWorkspacePin={onToggleWorkspacePin}
         onPinnedWorkspaceReorder={handlePinnedWorkspaceReorder}
+        leading={leading}
       />
     );
 
   // Archived sits outside the scroll, so it stays above the footer at every scroll position. The
-  // toast stage ends on Archived's top edge, so a toast never covers it.
+  // toast stage ends on Archived's top edge, so a toast never covers it. A phone reaches Archived
+  // from its More sheet instead, and its toasts end above the controls floating over the list.
   return (
     <View style={styles.container} onLayout={handleLayout}>
-      <SidebarListExtentProvider>
-        <View style={styles.listArea}>{content}</View>
+      <View style={styles.listArea}>{content}</View>
+      {isCompact ? (
+        <View style={toastAreaStyle} pointerEvents="box-none">
+          <SidebarToastStage />
+        </View>
+      ) : (
         <SidebarArchivedGroup
           space={space}
           hostBadgeByServerId={hostBadgeByServerId}
@@ -2113,7 +2130,7 @@ export function SidebarWorkspaceList({
         >
           <SidebarToastStage />
         </SidebarArchivedGroup>
-      </SidebarListExtentProvider>
+      )}
     </View>
   );
 }
@@ -2139,6 +2156,7 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty,
   parentGestureRef,
   dragGestureHostActive,
+  leading,
 }: {
   workspaceGroups: SidebarWorkspaceGroup[];
   pinnedGroups: PinnedSidebarGroups;
@@ -2154,6 +2172,7 @@ function SidebarGroupedModeList({
   sidebarFilterEmpty: boolean;
   parentGestureRef?: MutableRefObject<GestureType | undefined>;
   dragGestureHostActive?: boolean;
+  leading?: ReactNode;
 }) {
   const showShortcutBadges = useShowShortcutBadges();
   const pinnedWorkspaces = useMemo(
@@ -2181,6 +2200,7 @@ function SidebarGroupedModeList({
       sidebarFilterEmpty={sidebarFilterEmpty}
       parentGestureRef={parentGestureRef}
       dragGestureHostActive={dragGestureHostActive}
+      leading={leading}
     />
   );
 }
@@ -2207,6 +2227,7 @@ function ProjectModeList({
   supportsPinningByServerId,
   onToggleWorkspacePin,
   onPinnedWorkspaceReorder,
+  leading,
 }: Omit<
   SidebarWorkspaceListProps,
   | "workspaceGroups"
@@ -2247,12 +2268,8 @@ function ProjectModeList({
   const getProjectOrder = useSidebarOrderStore((state) => state.getProjectOrder);
   const setProjectOrder = useSidebarOrderStore((state) => state.setProjectOrder);
 
-  const isWorkspaceRoute = useMemo(
-    () => Boolean(pathname && parseHostWorkspaceRouteFromPathname(pathname)),
-    [pathname],
-  );
-  const selectionEnabled = isWorkspaceRoute;
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  const selectionEnabled = useSidebarWorkspaceHighlightEnabled(pathname);
+  const activeWorkspaceSelection = useSidebarSelectedWorkspace();
   const { pinnedChats, unpinnedProjects } = pinnedGroups;
   const [pinnedChatsExpanded, setPinnedChatsExpanded] = useState(false);
   const togglePinnedChatsExpanded = useCallback(
@@ -2349,20 +2366,6 @@ function ProjectModeList({
       return keys;
     });
   }, []);
-  const nativeScrollGestureProps = useMemo(
-    () =>
-      parentGestureRef
-        ? ({
-            // NestableScrollContainer forwards props to an RNGH FlatList. Keep
-            // vertical scroll and sidebar close pan simultaneous: vertical
-            // intent scrolls immediately, clear horizontal intent can still
-            // activate close from inside the list.
-            simultaneousHandlers: parentGestureRef,
-          } as object)
-        : undefined,
-    [parentGestureRef],
-  );
-
   useEffect(() => {
     const timeouts = creatingWorkspaceTimeoutsRef.current;
     return () => {
@@ -2670,6 +2673,7 @@ function ProjectModeList({
             collapsed={pinnedCollapsed}
             onToggle={togglePinnedCollapsed}
             ruled={false}
+            peek={leadingPinnedChat !== null}
             testID="sidebar-pinned-section-header"
           />
           {pinnedCollapsed && !leadingPinnedChat ? null : (
@@ -2704,7 +2708,11 @@ function ProjectModeList({
         </View>
       ) : null}
       {showWorkspacesHeader ? (
-        <WorkspacesSectionHeader ruled={pinnedChats.length > 0} onBeforeSearch={onBeforeSearch} />
+        <WorkspacesSectionHeader
+          ruled={pinnedChats.length > 0}
+          peek={workspacesPeek !== null}
+          onBeforeSearch={onBeforeSearch}
+        />
       ) : null}
       {showWorkspacesHeader ? workspacesSectionBody : workspacesBody}
     </>
@@ -2713,7 +2721,8 @@ function ProjectModeList({
   return (
     <View style={styles.container}>
       <SidebarListScroll
-        nativeScrollProps={nativeScrollGestureProps}
+        leading={leading}
+        parentGestureRef={parentGestureRef}
         testID="sidebar-project-workspace-list-scroll"
       >
         {content}
@@ -2729,6 +2738,12 @@ const styles = StyleSheet.create((theme) => ({
   listArea: {
     flex: 1,
     minHeight: 0,
+  },
+  toastArea: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
   },
   projectListContainer: {
     width: "100%",
@@ -2794,14 +2809,14 @@ const styles = StyleSheet.create((theme) => ({
   projectTrailingActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
+    gap: SIDEBAR_TRAILING_CONTROL_GAP,
     flexShrink: 0,
   },
   projectKebabButton: {
     // Larger on touch so the kebab is an easy tap target. The negative margin keeps the row at
     // its 44px height.
-    width: bySizing({ touch: 32, pointer: 24 }),
-    height: bySizing({ touch: 32, pointer: 24 }),
+    width: bySizing(SIDEBAR_TRAILING_CONTROL_BOXES),
+    height: bySizing(SIDEBAR_TRAILING_CONTROL_BOXES),
     marginVertical: bySizing({ touch: -4, pointer: 0 }),
     borderRadius: theme.borderRadius.md,
     alignItems: "center",
@@ -2835,7 +2850,7 @@ const styles = StyleSheet.create((theme) => ({
   workspaceRow: {
     minHeight: density.rowHeight,
     marginBottom: theme.spacing[0.5],
-    paddingVertical: theme.spacing[2],
+    paddingVertical: SIDEBAR_ROW_PADDING,
     paddingLeft: theme.spacing[2],
     paddingRight: SIDEBAR_CONTENT_END_INSET,
     borderRadius: theme.borderRadius.lg,
