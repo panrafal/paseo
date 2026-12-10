@@ -6,6 +6,7 @@ function workspace(overrides: Partial<WorkspaceDescriptor> = {}): WorkspaceDescr
   return {
     createdAt: null,
     lastUserMessageAt: null,
+    activityAt: null,
     id: "ws-1",
     projectId: "remote:github.com/acme/app",
     projectDisplayName: "acme/app",

@@ -126,6 +126,7 @@ function workspaceDescriptor(): WorkspaceDescriptor {
   return {
     createdAt: null,
     lastUserMessageAt: null,
+    activityAt: null,
     id: WORKSPACE_ID,
     projectId: "project-1",
     projectDisplayName: "project",
