@@ -58,6 +58,7 @@ function workspace(id: string, overrides: Partial<WorkspaceDescriptor> = {}): Wo
   return {
     createdAt: null,
     lastUserMessageAt: null,
+    activityAt: null,
     id,
     projectId: PROJECT_ID,
     projectDisplayName: "app",

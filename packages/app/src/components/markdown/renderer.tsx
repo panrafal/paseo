@@ -43,58 +43,34 @@ const MD4C_FLAGS = { latexMath: true, hardSoftBreaks: true, admonitions: true };
 const JOINED_SOFT_BREAKS_MD4C_FLAGS = { ...MD4C_FLAGS, hardSoftBreaks: false };
 
 const markdownStyle =
-  ({ compact, muted, blockGap }: { compact: boolean; muted: boolean; blockGap: number }) =>
+  (compact: boolean, muted: boolean, blockGap: number, preventImageUpscaling: boolean) =>
   (theme: Theme) =>
-    createMarkdownStyles(theme, {
-      compact,
-      muted,
-      blockGap,
-    });
-const regularCompactLayoutStyle = markdownStyle({
-  compact: false,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.compact,
-});
-const regularWideLayoutStyle = markdownStyle({
-  compact: false,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.wide,
-});
-const compactCompactLayoutStyle = markdownStyle({
-  compact: true,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.compact,
-});
-const compactWideLayoutStyle = markdownStyle({
-  compact: true,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.wide,
-});
-const compactMutedCompactLayoutStyle = markdownStyle({
-  compact: true,
-  muted: true,
-  blockGap: MARKDOWN_BLOCK_GAP.compact,
-});
-const compactMutedWideLayoutStyle = markdownStyle({
-  compact: true,
-  muted: true,
-  blockGap: MARKDOWN_BLOCK_GAP.wide,
-});
+    createMarkdownStyles(theme, { compact, muted, blockGap, preventImageUpscaling });
 
-function pickMarkdownStyle({
-  compact,
-  muted,
-  isCompactLayout,
-}: {
-  compact: boolean;
-  muted: boolean;
-  isCompactLayout: boolean;
-}) {
-  if (!compact) return isCompactLayout ? regularCompactLayoutStyle : regularWideLayoutStyle;
-  if (muted) {
-    return isCompactLayout ? compactMutedCompactLayoutStyle : compactMutedWideLayoutStyle;
-  }
-  return isCompactLayout ? compactCompactLayoutStyle : compactWideLayoutStyle;
+function markdownStyles(blockGap: number, preventImageUpscaling: boolean) {
+  return {
+    regular: markdownStyle(false, false, blockGap, preventImageUpscaling),
+    compact: markdownStyle(true, false, blockGap, preventImageUpscaling),
+    compactMuted: markdownStyle(true, true, blockGap, preventImageUpscaling),
+  };
+}
+
+const compactLayoutStyles = markdownStyles(MARKDOWN_BLOCK_GAP.compact, false);
+const wideLayoutStyles = markdownStyles(MARKDOWN_BLOCK_GAP.wide, false);
+const compactLayoutNoUpscaleStyles = markdownStyles(MARKDOWN_BLOCK_GAP.compact, true);
+const wideLayoutNoUpscaleStyles = markdownStyles(MARKDOWN_BLOCK_GAP.wide, true);
+
+function pickMarkdownStyle(
+  compact: boolean,
+  muted: boolean,
+  isCompactLayout: boolean,
+  preventImageUpscaling: boolean,
+) {
+  const layoutStyles = isCompactLayout ? compactLayoutStyles : wideLayoutStyles;
+  const noUpscaleStyles = isCompactLayout ? compactLayoutNoUpscaleStyles : wideLayoutNoUpscaleStyles;
+  const styles = preventImageUpscaling ? noUpscaleStyles : layoutStyles;
+  if (!compact) return styles.regular;
+  return muted ? styles.compactMuted : styles.compact;
 }
 
 export interface MarkdownRendererProps extends MarkdownImageContext {
@@ -104,6 +80,7 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
   muted?: boolean;
   selectable?: boolean;
   streaming?: boolean;
+  preventImageUpscaling?: boolean;
   agentCommands?: boolean;
   /**
    * Which link and image destinations are allowed.
@@ -221,6 +198,7 @@ const MarkdownPart = memo(function MarkdownPart({
   selectable = true,
   streaming = false,
   preStabilized = false,
+  preventImageUpscaling = false,
   agentCommands: _agentCommands,
   destinations = "host",
   forgeShorthand = true,
@@ -318,7 +296,7 @@ const MarkdownPart = memo(function MarkdownPart({
               <MarkdownText
                 key={`${segment.kind}:${segment.id}`}
                 markdown={segment.source}
-                uniProps={pickMarkdownStyle({ compact, muted, isCompactLayout })}
+                uniProps={pickMarkdownStyle(compact, muted, isCompactLayout, preventImageUpscaling)}
                 flavor="github"
                 selectable={selectable}
                 md4cFlags={softBreaks === "join" ? JOINED_SOFT_BREAKS_MD4C_FLAGS : MD4C_FLAGS}

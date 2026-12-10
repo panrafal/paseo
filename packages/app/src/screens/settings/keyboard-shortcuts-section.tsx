@@ -52,6 +52,14 @@ import {
   collisionNoticesFor,
   type ShortcutNotice,
 } from "./shortcut-notices";
+import { isNative } from "@/constants/platform";
+import { formatShortcut } from "@/utils/format-shortcut";
+import { buildNativeShortcutCaptureCommands } from "@/keyboard/native-history-shortcuts";
+import {
+  addNativeHistoryShortcutListener,
+  nativeHistoryShortcutsAvailable,
+  setNativeShortcutCaptureCommands,
+} from "@/native/history-shortcuts";
 
 const EMPTY_CAPTURED_COMBOS: string[] = [];
 
@@ -124,6 +132,13 @@ function ShortcutSequence({
     return <Text style={styles.capturingText}>{t("settings.shortcuts.capturePrompt")}</Text>;
   }
 
+  if (isNative) {
+    return (
+      <Text style={styles.capturingText}>
+        {displayChord.map((keys) => formatShortcut(keys, getShortcutOs())).join(" ")}
+      </Text>
+    );
+  }
   return <Shortcut chord={displayChord} />;
 }
 
@@ -413,6 +428,9 @@ export function KeyboardShortcutsSection() {
     [sections],
   );
   const capturingBinding = findBinding(bindings, capturingBindingId);
+  const usesNativeHistoryCapture =
+    nativeHistoryShortcutsAvailable &&
+    capturingBinding?.actionId.startsWith("paseo/navigation.history.");
   const labelForAction = useMemo(() => actionLabeler(sections, actions), [sections, actions]);
   const collisionNotices = useMemo(
     () => collisionNoticesFor(registry, conflictQueryOptions(), labelForAction),
@@ -467,7 +485,7 @@ export function KeyboardShortcutsSection() {
   }, [isFocused, capturingBindingId, cancelCapture]);
 
   useOverlayRegistration({
-    active: capturingBindingId !== null,
+    active: capturingBindingId !== null && !usesNativeHistoryCapture,
     layer: 0,
     keys: [],
     manageFocus: false,
@@ -489,6 +507,29 @@ export function KeyboardShortcutsSection() {
       return true;
     },
   });
+
+  useEffect(() => {
+    if (!usesNativeHistoryCapture || capturingBinding === null) return;
+    const listener = addNativeHistoryShortcutListener((event) => {
+      // Ignore the native window's raw down/up events; the configured command
+      // reports each captured key once.
+      if ("phase" in event) return;
+      if (event.code === "Backspace" && heldModifiersFromEvent(event) === null) {
+        setCapturedCombos((current) => current.slice(0, -1));
+        return;
+      }
+      const combo = keyboardEventToComboString(event);
+      if (combo !== null) {
+        const capturedCombo = normalizeCapturedCombo(capturingBinding, combo);
+        setCapturedCombos((current) => [...current, capturedCombo]);
+      }
+    });
+    setNativeShortcutCaptureCommands(buildNativeShortcutCaptureCommands());
+    return () => {
+      listener.remove();
+      setNativeShortcutCaptureCommands(null);
+    };
+  }, [capturingBinding, usesNativeHistoryCapture]);
 
   useEffect(() => {
     return () => {
@@ -519,11 +560,12 @@ export function KeyboardShortcutsSection() {
 
   if (!hardwareKeyboardPresent) return null;
 
-  const resetAllButton = hasOverrides ? (
-    <Button variant="ghost" onPress={handleResetAll}>
-      {t("settings.shortcuts.actions.resetAll")}
-    </Button>
-  ) : undefined;
+  const resetAllButton =
+    hasOverrides ? (
+      <Button variant="ghost" onPress={handleResetAll}>
+        {t("settings.shortcuts.actions.resetAll")}
+      </Button>
+    ) : undefined;
 
   return (
     <>

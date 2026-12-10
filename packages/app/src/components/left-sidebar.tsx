@@ -547,6 +547,7 @@ function SidebarWorkspaceBody({
             leading={leading}
             workspaceEntriesByKey={workspaceEntriesByKey}
             onWorkspacePress={closeSidebar}
+            onBeforeSearch={closeSidebar}
             dragGestureHostActive={active}
           />
         )}

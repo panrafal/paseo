@@ -92,6 +92,7 @@ function installed(serverId: string, themes: PluginThemeContribution[]): Install
 describe("toPluginTheme", () => {
   it("maps the app theme into the plugin color tokens", () => {
     expect(toPluginTheme(lightTheme)).toEqual({
+      colorScheme: "light",
       colors: {
         surface0: lightTheme.colors.surface0,
         surface1: lightTheme.colors.surface1,
@@ -104,6 +105,27 @@ describe("toPluginTheme", () => {
         statusSuccess: lightTheme.colors.statusSuccess,
         statusWarning: lightTheme.colors.statusWarning,
         statusDanger: lightTheme.colors.statusDanger,
+        surfaceSidebar: lightTheme.colors.surfaceSidebar,
+        surfaceSidebarHover: lightTheme.colors.surfaceSidebarHover,
+        surfaceSidebarSelected: lightTheme.colors.surfaceSidebarSelected,
+        foregroundExtraMuted: lightTheme.colors.foregroundExtraMuted,
+        foregroundSidebarHover: lightTheme.colors.foregroundSidebarHover,
+        foregroundSidebarSelected: lightTheme.colors.foregroundSidebarSelected,
+        statusDotSuccess: lightTheme.colors.statusDotSuccess,
+        statusDotWarning: lightTheme.colors.statusDotWarning,
+        statusDotDanger: lightTheme.colors.statusDotDanger,
+        statusDotRunning: lightTheme.colors.statusDotRunning,
+      },
+    });
+  });
+
+  it("carries the color scheme and sidebar tokens of a dark theme", () => {
+    expect(toPluginTheme(darkTheme)).toMatchObject({
+      colorScheme: "dark",
+      colors: {
+        surfaceSidebar: darkTheme.colors.surfaceSidebar,
+        surfaceSidebarSelected: darkTheme.colors.surfaceSidebarSelected,
+        statusDotRunning: darkTheme.colors.statusDotRunning,
       },
     });
   });

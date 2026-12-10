@@ -1,3 +1,4 @@
+import type { NotifyOptions, NotifyResponse } from "@getpaseo/protocol/notify";
 import {
   DiffStreamRouter,
   DiffSubscriptionError,
@@ -227,6 +228,7 @@ import type {
   DaemonTransportFactory,
   WebSocketFactory,
 } from "./daemon-client-transport-types.js";
+import type { RelayAuthOptions } from "./daemon-client-relay-e2ee-transport.js";
 import { DaemonClientRuntimeMetrics } from "./daemon-client-runtime-metrics.js";
 import {
   normalizeListProviderModelsPayload,
@@ -491,9 +493,13 @@ function helloRejectionFromLegacyClose(event: unknown): DaemonHelloRejection | n
 
 function chooseConnectionAuth(
   config: DaemonClientConfig,
-  localCredential: string | undefined,
+  currentLocalCredential: string | undefined,
+  refusedLocalCredential: string | null,
 ): { helloAuth: HelloAuth; headers: Record<string, string>; protocols?: string[] } {
   const password = normalizePassword(config.password);
+  // A token the daemon refused is stale; the saved password still identifies the owner.
+  const localCredential =
+    currentLocalCredential === refusedLocalCredential ? undefined : currentLocalCredential;
   let helloAuth: HelloAuth;
   if (localCredential) helloAuth = { kind: "localCredential", token: localCredential };
   else if (password) helloAuth = { kind: "password", password };
@@ -511,12 +517,15 @@ function chooseConnectionAuth(
 
 function resolveConnectionAuth(
   config: DaemonClientConfig,
+  refusedLocalCredential: string | null,
 ): ReturnType<typeof chooseConnectionAuth> | Promise<ReturnType<typeof chooseConnectionAuth>> {
   const resolution = config.localCredential?.();
   if (resolution instanceof Promise) {
-    return resolution.then((credential) => chooseConnectionAuth(config, credential));
+    return resolution.then((credential) =>
+      chooseConnectionAuth(config, credential, refusedLocalCredential),
+    );
   }
-  return chooseConnectionAuth(config, resolution);
+  return chooseConnectionAuth(config, resolution, refusedLocalCredential);
 }
 
 function extractCorrelatedResponseIdentity(input: unknown): CorrelatedResponseIdentity | null {
@@ -563,7 +572,12 @@ export type {
   WebSocketLike,
 } from "./daemon-client-transport-types.js";
 
-export type { TerminalStreamEvent };
+export type { TerminalStreamEvent, RelayAuthOptions };
+export type {
+  RelayAuthFailureReason,
+  RelayAuthProof,
+  RelayDeviceCredential,
+} from "@getpaseo/relay/e2ee";
 
 export type ConnectionState =
   | { status: "idle" }
@@ -666,6 +680,7 @@ export interface DaemonClientConfig {
     minimumMode?: RelaySecurityMode;
     /** Called with the negotiated mode after each authenticated relay handshake. */
     onSecurityMode?: (mode: RelaySecurityMode) => void;
+    auth?: RelayAuthOptions;
   };
   reconnect?: {
     enabled?: boolean;
@@ -756,7 +771,7 @@ export class AgentProviderSwitchError extends Error {
 
 export interface AgentAttentionRequiredNotification {
   agentId: string;
-  reason: "finished" | "error" | "permission";
+  reason: "finished" | "error" | "permission" | "notify";
   timestamp: string;
   shouldNotify: boolean;
   notification?: AgentAttentionNotificationPayload;
@@ -1151,6 +1166,10 @@ export type WorkspaceLabelListPayload = Extract<
   SessionOutboundMessage,
   { type: "workspace.label.list.response" }
 >["payload"];
+export type WorkspaceLabelCreatePayload = Extract<
+  SessionOutboundMessage,
+  { type: "workspace.label.create.response" }
+>["payload"];
 export type WorkspaceLabelAssignmentPayload = Extract<
   SessionOutboundMessage,
   { type: "workspace.label.assignment.set.response" }
@@ -1209,6 +1228,7 @@ export interface CreateScheduleOptions {
           model?: string;
           thinkingOptionId?: string;
           archiveOnFinish?: boolean;
+          workspaceLabels?: string[];
           isolation?: "local" | "worktree";
           title?: string | null;
           providerOptions?: AgentSessionConfig["providerOptions"];
@@ -1231,6 +1251,7 @@ export interface UpdateScheduleNewAgentConfig {
   modeId?: string | null;
   thinkingOptionId?: string | null;
   archiveOnFinish?: boolean;
+  workspaceLabels?: string[];
   isolation?: "local" | "worktree";
   cwd?: string;
 }
@@ -1411,6 +1432,23 @@ class PingTimeoutError extends Error {
   constructor(readonly timeoutMs: number) {
     super(`Ping timed out (${timeoutMs}ms)`);
     this.name = "PingTimeoutError";
+  }
+}
+
+/**
+ * A timeline fetch the daemon answered with an error. `code` is set only when
+ * the daemon classified the failure; older daemons leave it undefined, which
+ * callers must treat as retryable.
+ */
+export class AgentTimelineFetchError extends Error {
+  readonly agentId: string;
+  readonly code?: string;
+
+  constructor(params: { agentId: string; error: string; code?: string }) {
+    super(params.error);
+    this.name = "AgentTimelineFetchError";
+    this.agentId = params.agentId;
+    this.code = params.code;
   }
 }
 
@@ -1759,6 +1797,11 @@ export class DaemonClientCore {
   private destinationServerId: string | undefined;
   private connectionFailure: Error | undefined;
   private helloRejectionValue: DaemonHelloRejection | null = null;
+  // The local credential is rewritten on every daemon start, so a reconnect can
+  // send the previous one. The daemon answers that as a wrong password. The
+  // refused token is remembered and the next attempt skips it.
+  private refusedLocalCredential: string | null = null;
+  private retryAfterLocalCredentialRefusal = false;
   private connectionState: ConnectionState = { status: "idle" };
   private readonly diffStreams = new DiffStreamRouter({
     modern: (compare) =>
@@ -1939,7 +1982,7 @@ export class DaemonClientCore {
     );
 
     try {
-      const resolution = resolveConnectionAuth(this.config);
+      const resolution = resolveConnectionAuth(this.config, this.refusedLocalCredential);
       const selected = resolution instanceof Promise ? await resolution : resolution;
       if (this.connectionAttempt !== attempt) return;
       this.helloAuth = selected.helloAuth;
@@ -1972,6 +2015,7 @@ export class DaemonClientCore {
             if (mode === "protected") this.relaySecurityFloorValue = "protected";
             this.config.e2ee?.onSecurityMode?.(mode);
           },
+          auth: this.config.e2ee.auth,
         });
       }
       const transportUrl = this.resolveTransportUrlForAttempt();
@@ -2016,7 +2060,20 @@ export class DaemonClientCore {
             clearTimeout(this.pendingGenericTransportErrorTimeout);
             this.pendingGenericTransportErrorTimeout = null;
           }
-          this.helloRejectionValue ??= helloRejectionFromLegacyClose(event);
+          if (!this.helloRejectionValue) {
+            const legacyRejection = helloRejectionFromLegacyClose(event);
+            if (legacyRejection) this.recordHelloRejection(legacyRejection);
+          }
+          if (this.retryAfterLocalCredentialRefusal) {
+            this.retryAfterLocalCredentialRefusal = false;
+            this.scheduleReconnect({
+              reason: "Local credential refused",
+              event: "TRANSPORT_CLOSE",
+              reasonCode: "transport_closed",
+              retryAuth: true,
+            });
+            return;
+          }
           // An endpoint security policy close cannot be fixed by retrying.
           const securityFailure = describeEndpointSecurityClose(event);
           if (securityFailure) this.setReconnectEnabled(false);
@@ -3487,6 +3544,20 @@ export class DaemonClientCore {
     );
   }
 
+  async createWorkspaceLabel(options: {
+    label: Extract<SessionInboundMessage, { type: "workspace.label.create.request" }>["label"];
+    requestId?: string;
+  }): Promise<WorkspaceLabelCreatePayload> {
+    // COMPAT(workspaceLabelCreation): added in v0.7.3, remove after 2027-03-06.
+    if (this.lastServerInfoMessage?.features?.workspaceLabelCreation !== true) {
+      throw new Error("Update the host to create workspace labels.");
+    }
+    return this.sendNamespacedCorrelatedSessionRequest<"workspace.label.create.response">({
+      requestId: options.requestId,
+      message: { type: "workspace.label.create.request", label: options.label },
+    });
+  }
+
   setWorkspaceLabel(options: {
     workspaceId: string;
     label: Extract<
@@ -4488,7 +4559,11 @@ export class DaemonClientCore {
     });
 
     if (payload.error) {
-      throw new Error(payload.error);
+      throw new AgentTimelineFetchError({
+        agentId,
+        error: payload.error,
+        code: payload.errorCode,
+      });
     }
 
     return payload;
@@ -5813,12 +5888,17 @@ export class DaemonClientCore {
     });
   }
 
-  async checkoutPush(cwd: string, requestId?: string): Promise<CheckoutPushPayload> {
+  async checkoutPush(
+    cwd: string,
+    requestId?: string,
+    options?: { forceWithLease?: boolean },
+  ): Promise<CheckoutPushPayload> {
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
         type: "checkout_push_request",
         cwd,
+        ...(options?.forceWithLease ? { forceWithLease: true } : {}),
       },
       responseType: "checkout_push_response",
     });
@@ -6519,6 +6599,14 @@ export class DaemonClientCore {
     });
   }
 
+  async checkoutResetToUpstream(
+    cwd: string,
+  ): Promise<CorrelatedResponsePayload<"checkout.reset_to_upstream.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"checkout.reset_to_upstream.response">({
+      message: { type: "checkout.reset_to_upstream.request", cwd },
+    });
+  }
+
   private assertUploadTransportConnected(uploadTransport: DaemonTransport | null): void {
     if (this.transport !== uploadTransport || this.connectionState.status !== "connected") {
       throw new DaemonConnectionError("Connection changed during file upload");
@@ -7176,11 +7264,32 @@ export class DaemonClientCore {
     );
   }
 
-  async listProviderUsage(options?: { requestId?: string }): Promise<ProviderUsageListPayload> {
+  async consumeCodexBankedReset(options: {
+    creditId: string;
+    idempotencyKey: string;
+    requestId?: string;
+  }) {
+    return this.sendNamespacedCorrelatedSessionRequest<"provider.codex.consume_banked_reset.response">(
+      {
+        requestId: options.requestId,
+        message: {
+          type: "provider.codex.consume_banked_reset.request",
+          creditId: options.creditId,
+          idempotencyKey: options.idempotencyKey,
+        },
+      },
+    );
+  }
+
+  async listProviderUsage(options?: {
+    requestId?: string;
+    forceRefresh?: boolean;
+  }): Promise<ProviderUsageListPayload> {
     return this.sendNamespacedCorrelatedSessionRequest({
       requestId: options?.requestId,
       message: {
         type: "provider.usage.list.request",
+        ...(options?.forceRefresh ? { forceRefresh: true } : {}),
       },
     });
   }
@@ -8118,7 +8227,22 @@ export class DaemonClientCore {
     });
   }
 
+  async notify(options: NotifyOptions): Promise<NotifyResponse["payload"]> {
+    return this.sendCorrelatedSessionRequest({
+      message: { type: "agent.notify.request", ...options },
+      responseType: "agent.notify.response",
+    });
+  }
+
   async scheduleCreate(options: CreateScheduleOptions): Promise<ScheduleCreatePayload> {
+    // COMPAT(scheduleWorkspaceLabels): added in v0.7.3, remove after 2027-03-06.
+    if (
+      options.target.type === "new-agent" &&
+      options.target.config.workspaceLabels !== undefined &&
+      this.lastServerInfoMessage?.features?.scheduleWorkspaceLabels !== true
+    ) {
+      throw new Error("Update the host to assign workspace labels to schedules.");
+    }
     return this.sendCorrelatedSessionRequest({
       requestId: options.requestId,
       message: {
@@ -8212,6 +8336,13 @@ export class DaemonClientCore {
   }
 
   async scheduleUpdate(options: UpdateScheduleOptions): Promise<ScheduleUpdatePayload> {
+    // COMPAT(scheduleWorkspaceLabels): added in v0.7.3, remove after 2027-03-06.
+    if (
+      options.newAgentConfig?.workspaceLabels !== undefined &&
+      this.lastServerInfoMessage?.features?.scheduleWorkspaceLabels !== true
+    ) {
+      throw new Error("Update the host to assign workspace labels to schedules.");
+    }
     return this.sendCorrelatedSessionRequest({
       requestId: options.requestId,
       message: {
@@ -8523,8 +8654,7 @@ export class DaemonClientCore {
     if (parsed.data.type === "hello.rejected") {
       const rejection = normalizeHelloRejection(parsed.data);
       this.traceInstant("paseo.connection.rejected", { reason: rejection.reason });
-      this.helloRejectionValue = rejection;
-      this.lastErrorValue = describeHelloRejection(rejection);
+      this.recordHelloRejection(rejection);
       return;
     }
 
@@ -8755,6 +8885,22 @@ export class DaemonClientCore {
     }
   }
 
+  private recordHelloRejection(rejection: DaemonHelloRejection): void {
+    const auth = this.helloAuth;
+    if (
+      auth?.kind === "localCredential" &&
+      toAuthFailureReason(rejection) &&
+      this.refusedLocalCredential !== auth.token
+    ) {
+      this.refusedLocalCredential = auth.token;
+      this.retryAfterLocalCredentialRefusal = true;
+      return;
+    }
+    if (this.retryAfterLocalCredentialRefusal) return;
+    this.helloRejectionValue = rejection;
+    this.lastErrorValue = describeHelloRejection(rejection);
+  }
+
   private scheduleReconnect(input?: {
     failure?: Error;
     reason?: string;
@@ -8762,6 +8908,8 @@ export class DaemonClientCore {
     reasonCode?: string;
     // Attempt now instead of after the backoff delay. Failures of that attempt back off as usual.
     immediate?: boolean;
+    // Attempt now with other credentials, even on a client that does not reconnect.
+    retryAuth?: boolean;
   }): void {
     this.clearConnectionAttempt();
     if (this.reconnectTimeout) {
@@ -8805,6 +8953,17 @@ export class DaemonClientCore {
       return;
     }
     this.emitDisconnectedStateForReconnect(reason, input);
+    if (input?.retryAuth) {
+      void this.openConnectionAttempt("CONNECT_REQUEST");
+      return;
+    }
+    this.reconnectOrRejectConnect(reason, input);
+  }
+
+  private reconnectOrRejectConnect(
+    reason: string | undefined,
+    input: { failure?: Error; immediate?: boolean } | undefined,
+  ): void {
     if (!this.shouldReconnect || this.config.reconnect?.enabled === false) {
       this.rejectConnect(
         this.helloRejectionValue

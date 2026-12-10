@@ -34,6 +34,14 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
         labelKey: "settings.shortcuts.help.showKeyboardShortcuts",
         noteKey: "settings.shortcuts.helpNotes.showKeyboardShortcuts",
       },
+      {
+        actionId: "paseo/navigation.history.back",
+        labelKey: "settings.shortcuts.help.historyBack",
+      },
+      {
+        actionId: "paseo/navigation.history.forward",
+        labelKey: "settings.shortcuts.help.historyForward",
+      },
       { actionId: "paseo/settings.toggle", labelKey: "settings.shortcuts.help.toggleSettings" },
       { actionId: "paseo/theme.cycle", labelKey: "settings.shortcuts.help.cycleTheme" },
     ],
@@ -61,6 +69,10 @@ const SHORTCUT_SECTIONS: readonly ShortcutSectionDefinition[] = [
         labelKey: "settings.shortcuts.help.previousWorkspace",
       },
       { actionId: "paseo/workspace.next", labelKey: "settings.shortcuts.help.nextWorkspace" },
+      {
+        actionId: "paseo/sidebar.grouping.cycle",
+        labelKey: "settings.shortcuts.help.cycleSidebarGrouping",
+      },
       { actionId: "paseo/workspace.pin", labelKey: "Pin chat" },
       { actionId: "paseo/workspace.archive", labelKey: "settings.shortcuts.help.archiveWorkspace" },
       { actionId: "paseo/workspace.archive.undo", labelKey: "Undo archive workspace" },
