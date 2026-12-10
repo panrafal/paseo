@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { FormTextInput } from "@/components/ui/form-field";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { getIsElectron } from "@/constants/platform";
+import { SettingsCard, SettingsRow } from "@/components/settings";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
 import { useSessionStore } from "@/stores/session-store";
-import { settingsStyles } from "@/styles/settings";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import type { RemoteDestination } from "@/workspace/desktop-open-targets";
 import {
@@ -154,16 +154,11 @@ export function HostOpenInEditorSection({ serverId, isLocalDaemon }: HostOpenInE
       info={t("settings.host.openInEditor.info")}
       testID="host-open-in-editor"
     >
-      <View style={settingsStyles.card}>
-        <View style={settingsStyles.row}>
-          <View style={settingsStyles.rowContent}>
-            <Text style={settingsStyles.rowTitle}>
-              {t("settings.host.openInEditor.sshHost.label")}
-            </Text>
-            <Text style={settingsStyles.rowHint}>
-              {t("settings.host.openInEditor.sshHost.hint")}
-            </Text>
-          </View>
+      <SettingsCard>
+        <SettingsRow
+          label={t("settings.host.openInEditor.sshHost.label")}
+          hint={t("settings.host.openInEditor.sshHost.hint")}
+        >
           <View style={styles.value}>
             <Text style={styles.valueText} numberOfLines={1}>
               {remoteDestination?.host ?? t("settings.host.openInEditor.sshHost.notSet")}
@@ -177,8 +172,8 @@ export function HostOpenInEditorSection({ serverId, isLocalDaemon }: HostOpenInE
               <ThemedPencil size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
             </ToolbarButton>
           </View>
-        </View>
-      </View>
+        </SettingsRow>
+      </SettingsCard>
 
       {isEditing ? (
         <SshHostModal
