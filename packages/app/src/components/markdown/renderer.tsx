@@ -69,7 +69,8 @@ function pickMarkdownStyle(
   const layoutStyles = isCompactLayout ? compactLayoutStyles : wideLayoutStyles;
   const noUpscaleStyles = isCompactLayout ? compactLayoutNoUpscaleStyles : wideLayoutNoUpscaleStyles;
   const styles = preventImageUpscaling ? noUpscaleStyles : layoutStyles;
-  return compact ? (muted ? styles.compactMuted : styles.compact) : styles.regular;
+  if (!compact) return styles.regular;
+  return muted ? styles.compactMuted : styles.compact;
 }
 
 export interface MarkdownRendererProps extends MarkdownImageContext {
