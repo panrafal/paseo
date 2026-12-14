@@ -234,6 +234,7 @@ import type {
   DaemonTransportFactory,
   WebSocketFactory,
 } from "./daemon-client-transport-types.js";
+import type { RelayAuthOptions } from "./daemon-client-relay-e2ee-transport.js";
 import { DaemonClientRuntimeMetrics } from "./daemon-client-runtime-metrics.js";
 import {
   normalizeListProviderModelsPayload,
@@ -522,16 +523,10 @@ function chooseConnectionAuth(
 
 function resolveConnectionAuth(
   config: DaemonClientConfig,
-  options?: {
-    skipLocalCredential?: boolean;
-    rejectedLocalCredentials?: ReadonlySet<string>;
-  },
+  rejectedLocalCredentials: ReadonlySet<string>,
 ): ReturnType<typeof chooseConnectionAuth> | Promise<ReturnType<typeof chooseConnectionAuth>> {
-  if (options?.skipLocalCredential) {
-    return chooseConnectionAuth(config, undefined);
-  }
   const filterRejected = (credential: string | undefined): string | undefined =>
-    credential && !options?.rejectedLocalCredentials?.has(credential) ? credential : undefined;
+    credential && !rejectedLocalCredentials.has(credential) ? credential : undefined;
   const resolution = config.localCredential?.();
   if (resolution instanceof Promise) {
     return resolution.then((credential) =>
@@ -585,7 +580,12 @@ export type {
   WebSocketLike,
 } from "./daemon-client-transport-types.js";
 
-export type { TerminalStreamEvent };
+export type { TerminalStreamEvent, RelayAuthOptions };
+export type {
+  RelayAuthFailureReason,
+  RelayAuthProof,
+  RelayDeviceCredential,
+} from "@getpaseo/relay/e2ee";
 
 export type ConnectionState =
   | { status: "idle" }
@@ -688,6 +688,7 @@ export interface DaemonClientConfig {
     minimumMode?: RelaySecurityMode;
     /** Called with the negotiated mode after each authenticated relay handshake. */
     onSecurityMode?: (mode: RelaySecurityMode) => void;
+    auth?: RelayAuthOptions;
   };
   reconnect?: {
     enabled?: boolean;
@@ -2004,10 +2005,7 @@ export class DaemonClientCore {
     );
 
     try {
-      const resolution = resolveConnectionAuth(this.config, {
-        skipLocalCredential: this.localCredentialFallbackUsed,
-        rejectedLocalCredentials: this.rejectedLocalCredentials,
-      });
+      const resolution = resolveConnectionAuth(this.config, this.rejectedLocalCredentials);
       const selected = resolution instanceof Promise ? await resolution : resolution;
       if (this.connectionAttempt !== attempt) return;
       this.helloAuth = selected.helloAuth;
@@ -2040,6 +2038,7 @@ export class DaemonClientCore {
             if (mode === "protected") this.relaySecurityFloorValue = "protected";
             this.config.e2ee?.onSecurityMode?.(mode);
           },
+          auth: this.config.e2ee.auth,
         });
       }
       const transportUrl = this.resolveTransportUrlForAttempt();
