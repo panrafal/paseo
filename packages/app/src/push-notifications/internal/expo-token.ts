@@ -48,6 +48,10 @@ export async function resolveExpoPushToken(serverId: string): Promise<string | n
       name: "default",
       importance: Notifications.AndroidImportance.DEFAULT,
     });
+    await Notifications.setNotificationChannelAsync("urgent", {
+      name: "Urgent agent messages",
+      importance: Notifications.AndroidImportance.HIGH,
+    });
   }
 
   const projectId = getExpoProjectId();

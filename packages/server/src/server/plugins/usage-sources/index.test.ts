@@ -329,6 +329,63 @@ test("concurrent requests for the same ID share one vendor fetch", async () => {
   expect(fetches).toBe(1);
 });
 
+test("invalidating a source prevents an in-flight read from restoring stale usage", async () => {
+  let releaseOld!: (report: unknown) => void;
+  const oldRead = new Promise<unknown>((resolve) => {
+    releaseOld = resolve;
+  });
+  let fetches = 0;
+  const registry = new UsageSourceRegistry();
+  registry.register(
+    source({
+      id: "codex",
+      discover: async () => [{ key: "one", input: {} }],
+      fetch: async () => {
+        fetches += 1;
+        if (fetches === 2) return oldRead;
+        return { status: "available", windows: [] };
+      },
+    }),
+  );
+  await registry.listReports();
+  const staleRead = registry.listReports({ reportIds: ["codex:one"], forceRefresh: true });
+  await vi.waitFor(() => expect(fetches).toBe(2));
+  registry.invalidateSource("codex");
+  await registry.listReports({ reportIds: ["codex:one"], forceRefresh: true });
+  releaseOld({
+    status: "available",
+    windows: [{ id: "stale", label: "Stale", usedPct: 100 }],
+  });
+  await staleRead;
+  const current = await registry.listReports({ reportIds: ["codex:one"] });
+  expect(current[0]?.report.windows).toEqual([]);
+  expect(fetches).toBe(3);
+});
+
+test("a discovery failure cannot shadow an account named error", async () => {
+  const registry = new UsageSourceRegistry(Date.now, 300_000, { warn: () => {} });
+  registry.register(
+    source({
+      id: "source",
+      discover: async () => [{ key: "error", input: {} }],
+    }),
+  );
+  registry.register(
+    source({
+      id: "broken",
+      discover: async () => {
+        throw new Error("discovery failed");
+      },
+    }),
+  );
+  const reports = await registry.listReports();
+  expect(reports).toHaveLength(1);
+  expect(reports[0]).toMatchObject({
+    id: "source:error",
+    report: { status: "available" },
+  });
+});
+
 test("rediscovery removes an old account from targeted refreshes", async () => {
   let now = 0;
   const registry = new UsageSourceRegistry(() => now, 100);
@@ -1177,9 +1234,8 @@ test("Cursor multi-candidate discovery recovers from a 401 via fetchWithFallback
     expect(reports[0]?.report).toMatchObject({
       status: "available",
       windows: [
-        expect.objectContaining({ id: "plan_usage", usedPct: 31.18 }),
-        expect.objectContaining({ id: "cursor_usage", usedPct: 18.5 }),
-        expect.objectContaining({ id: "third_party_usage", usedPct: 44.2 }),
+        expect.objectContaining({ id: "cursor_models", usedPct: 18.5 }),
+        expect.objectContaining({ id: "other_models", usedPct: 44.2 }),
       ],
     });
     expect(reports[0]?.loginErrors).toBeUndefined();
@@ -1261,9 +1317,8 @@ test("Cursor macOS discovery recovers from a stale desktop 401 via Keychain fall
     expect(reports[0]?.report).toMatchObject({
       status: "available",
       windows: [
-        expect.objectContaining({ id: "plan_usage", usedPct: 19.7 }),
-        expect.objectContaining({ id: "cursor_usage", usedPct: 18.9 }),
-        expect.objectContaining({ id: "third_party_usage", usedPct: 42.2 }),
+        expect.objectContaining({ id: "cursor_models", usedPct: 18.9 }),
+        expect.objectContaining({ id: "other_models", usedPct: 42.2 }),
       ],
     });
     expect(reports[0]?.loginErrors).toBeUndefined();

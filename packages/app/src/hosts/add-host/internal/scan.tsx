@@ -10,6 +10,7 @@ import { openPairScan, type PairScanState } from "./pair-scan-model";
 import { getIsElectron, isWeb } from "@/constants/platform";
 import { resolveHostRefusal } from "@/hosts/host-refusal";
 import { HostRefusalBody } from "@/hosts/host-refusal-body";
+import { formatHostConnectionError } from "@/runtime/relay-auth";
 import { PairLinkModal } from "./pair-link-modal";
 import { Button } from "@/components/ui/button";
 
@@ -264,7 +265,7 @@ function PairScanStoppedError({ scanState }: { scanState: PairScanState }) {
   if (!scanState.error) return null;
   return (
     <Text style={styles.helperText} dataDetectorType="none">
-      {scanState.error}
+      {formatHostConnectionError(scanState.error, t)}
     </Text>
   );
 }

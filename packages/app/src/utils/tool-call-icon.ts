@@ -1,7 +1,11 @@
 import type { ComponentType } from "react";
+import AlarmClock from "lucide-react-native/icons/alarm-clock";
+import Bell from "lucide-react-native/icons/bell";
 import Bot from "lucide-react-native/icons/bot";
 import Brain from "lucide-react-native/icons/brain";
+import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import Eye from "lucide-react-native/icons/eye";
+import MessageSquare from "lucide-react-native/icons/message-square";
 import MicVocal from "lucide-react-native/icons/mic-vocal";
 import Pencil from "lucide-react-native/icons/pencil";
 import Search from "lucide-react-native/icons/search";
@@ -24,6 +28,10 @@ const ICON_COMPONENTS: Record<ToolCallIcon, ToolCallIconComponent> = {
   sparkles: Sparkles,
   brain: Brain,
   mic_vocal: MicVocal,
+  calendar_clock: CalendarClock,
+  alarm_clock: AlarmClock,
+  message_square: MessageSquare,
+  bell: Bell,
   paseo: PaseoLogo,
 };
 

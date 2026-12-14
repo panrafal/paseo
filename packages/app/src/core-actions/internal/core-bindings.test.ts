@@ -186,6 +186,30 @@ describe("keyboard-shortcuts", () => {
       action: "paseo/workspace.new",
     },
     {
+      name: "matches Cmd+; to cycle sidebar grouping on mac",
+      event: { key: ";", code: "Semicolon", metaKey: true },
+      context: { isMac: true, commandCenterOpen: false },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
+      name: "matches Ctrl+; to cycle sidebar grouping on non-mac",
+      event: { key: ";", code: "Semicolon", ctrlKey: true },
+      context: { isMac: false, commandCenterOpen: false, focusScope: "other" },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
+      name: "matches Cmd+; when the keyboard layout requires Shift for semicolon",
+      event: { key: ";", code: "Comma", metaKey: true, shiftKey: true },
+      context: { isMac: true, commandCenterOpen: false },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
+      name: "matches Ctrl+; when the keyboard layout requires Shift for semicolon",
+      event: { key: ";", code: "Comma", ctrlKey: true, shiftKey: true },
+      context: { isMac: false, commandCenterOpen: false, focusScope: "other" },
+      action: "paseo/sidebar.grouping.cycle",
+    },
+    {
       name: "matches Cmd+P to search workspace files on mac",
       event: { key: "p", code: "KeyP", metaKey: true },
       context: { isMac: true, commandCenterOpen: false },
@@ -553,6 +577,21 @@ describe("keyboard-shortcuts", () => {
       name: "leaves Ctrl+Y to the terminal on non-mac",
       event: { key: "y", code: "KeyY", ctrlKey: true },
       context: { isMac: false, focusScope: "terminal" },
+    },
+    {
+      name: "leaves Cmd+; available while editing text on mac",
+      event: { key: ";", code: "Semicolon", metaKey: true },
+      context: { isMac: true, focusScope: "editable" },
+    },
+    {
+      name: "leaves Cmd+; available while a terminal is focused on mac",
+      event: { key: ";", code: "Semicolon", metaKey: true },
+      context: { isMac: true, focusScope: "terminal" },
+    },
+    {
+      name: "leaves Ctrl+; available while editing text on non-mac",
+      event: { key: ";", code: "Semicolon", ctrlKey: true },
+      context: { isMac: false, focusScope: "editable" },
     },
     {
       name: "does not close tab with Ctrl+W on mac desktop (Cmd+W only)",
@@ -1182,6 +1221,30 @@ describe("shortcut sections", () => {
     expect(macRow?.binding.id).toBe("workspace-project-pick-cmd-p-mac");
     expect(nonMacRow?.binding.id).toBe("workspace-project-pick-ctrl-p-non-mac");
     expect(macRow?.chord).not.toBeNull();
+  });
+
+  it.each([
+    ["ArrowLeft", "back", "historyBack"],
+    ["ArrowRight", "forward", "historyForward"],
+  ] as const)("lists and resolves the %s history binding", (key, direction, label) => {
+    const action = `paseo/navigation.history.${direction}`;
+    const bindingId = `navigation-history-${direction}`;
+    const sections = sectionsFor({ isMac: true, usesDesktopBindings: true });
+    expect(findRow(sections, action)).toMatchObject({
+      binding: { id: bindingId },
+      label: `t:settings.shortcuts.help.${label}`,
+      chord: null,
+    });
+
+    const event = { key, code: key, ctrlKey: true, altKey: true };
+    const overrides = { [bindingId]: `Ctrl+Alt+${key}` };
+    expect(resolveShortcut({ event, overrides }).match?.action).toBe(action);
+    expect(
+      resolveShortcut({ event, overrides, context: { focusScope: "terminal" } }).match?.action,
+    ).toBe(action);
+    expect(
+      resolveShortcut({ event, overrides, context: { commandCenterOpen: true } }).match,
+    ).toBeNull();
   });
 
   it("does not expose Enter send behavior as rebindable shortcut rows", () => {

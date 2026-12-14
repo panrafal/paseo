@@ -597,6 +597,7 @@ function SidebarWorkspaceBody({
             onImportSession={onImportSession}
             parentGestureRef={parentGestureRef}
             onWorkspacePress={closeSidebar}
+            onBeforeSearch={closeSidebar}
             dragGestureHostActive={active}
           />
         )}

@@ -15,6 +15,12 @@ const withAndroidDisplayMetrics = require("./modules/paseo-display-metrics/app.p
 const withAndroidSavedState = require("./modules/paseo-saved-state/app.plugin");
 const { getAppConfigVersion } = require("./native-release-version");
 const appVariant = process.env.APP_VARIANT ?? "production";
+// A fork builds under its own identity: its own bundle/package id, its own EAS
+// project, its own Expo account. Unset everywhere except a fork build, so
+// upstream builds are byte-identical.
+const forkPackageId = process.env.APP_PACKAGE_ID;
+const forkEasProjectId = process.env.EAS_PROJECT_ID;
+const forkEasOwner = process.env.EAS_OWNER;
 const isFdroidBuild = process.env.PASEO_FDROID_BUILD === "1";
 const isWatchdogBuild = process.env.PASEO_WATCHDOG_BUILD === "1";
 const isProfileBuild = process.env.PASEO_PROFILE_BUILD === "1";
@@ -76,7 +82,7 @@ function resolveSecretFile(params) {
 const variants = {
   production: {
     name: "Paseo",
-    packageId: "sh.paseo",
+    packageId: forkPackageId ?? "sh.paseo",
     googleServicesFile: resolveSecretFile({
       envKey: "GOOGLE_SERVICES_FILE_PROD",
       fallbackRelativePath: "./.secrets/google-services.prod.json",
@@ -88,7 +94,7 @@ const variants = {
   },
   development: {
     name: "Paseo Debug",
-    packageId: "sh.paseo.debug",
+    packageId: forkPackageId ? `${forkPackageId}.debug` : "sh.paseo.debug",
     googleServicesFile: resolveSecretFile({
       envKey: "GOOGLE_SERVICES_FILE_DEBUG",
       fallbackRelativePath: "./.secrets/google-services.debug.json",
@@ -106,7 +112,7 @@ module.exports = ({ config } = {}) => {
   const appConfigVersion = getAppConfigVersion(config?.version ?? pkg.version);
   return {
     name: variant.name,
-    slug: "voice-mobile",
+    slug: "panrafal-paseo",
     version: appConfigVersion.version,
     orientation: "default",
     icon: "./assets/images/icon.png",
@@ -116,6 +122,9 @@ module.exports = ({ config } = {}) => {
     ios: {
       icon: "./assets/images/Paseo.icon",
       supportsTablet: true,
+      entitlements: {
+        "com.apple.developer.usernotifications.time-sensitive": true,
+      },
       infoPlist: {
         NSMicrophoneUsageDescription: "This app needs access to the microphone for voice commands.",
         ITSAppUsesNonExemptEncryption: false,
@@ -216,9 +225,9 @@ module.exports = ({ config } = {}) => {
       diagnosticBuildTime: process.env.PASEO_DIAGNOSTIC_BUILD_TIME,
       router: {},
       eas: {
-        projectId: "0e7f65ce-0367-46c8-a238-2b65963d235a",
+        projectId: forkEasProjectId ?? "0e7f65ce-0367-46c8-a238-2b65963d235a",
       },
     },
-    owner: "getpaseo",
+    owner: forkEasOwner ?? "getpaseo",
   };
 };

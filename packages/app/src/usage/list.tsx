@@ -5,6 +5,7 @@ import { DraggableList } from "@/components/draggable-list";
 import type { DraggableRenderItemInfo } from "@/components/draggable-list.types";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { settingsStyles } from "@/styles/settings";
+import { CodexBankedResetManagement } from "./banked-resets";
 import { UsageCard } from "./card";
 import type { UsageDisplay } from "./display";
 import { useUsageInSidebar } from "./in-sidebar";
@@ -110,7 +111,14 @@ function UsageListCard({
           pinnable={pinnable}
           refreshable
           arrangement={arrangement}
-        />
+        >
+          {entry.sourceId === "codex" ? (
+            <CodexBankedResetManagement
+              serverId={serverId}
+              resets={entry.report.status === "available" ? entry.report.bankedResets : undefined}
+            />
+          ) : null}
+        </UsageCard>
       </View>
     </View>
   );
