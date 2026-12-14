@@ -3368,6 +3368,8 @@ export const ru: TranslationResources = {
         closePane: "Закрыть панель",
         newTerminal: "Новый терминал",
         searchFiles: "Поиск файлов",
+        historyBack: "Назад по истории",
+        historyForward: "Вперёд по истории",
         toggleCommandCenter: "Переключить командный центр",
         showArchived: "Показать архив",
         showKeyboardShortcuts: "Показать сочетания клавиш",

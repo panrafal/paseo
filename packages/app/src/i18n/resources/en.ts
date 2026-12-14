@@ -3466,6 +3466,8 @@ export const en = {
         closePane: "Close pane",
         newTerminal: "New terminal",
         searchFiles: "Search files",
+        historyBack: "History back",
+        historyForward: "History forward",
         toggleCommandCenter: "Toggle command center",
         showArchived: "Show archived",
         showKeyboardShortcuts: "Show keyboard shortcuts",
