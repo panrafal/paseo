@@ -164,6 +164,8 @@ import {
   CodexProviderOptionsSchema,
   type CodexProviderOptions,
 } from "./codex/options.js";
+import { resolveResumeProcessCwd } from "./resume-process-cwd.js";
+import { resolveCodexGitWritableRoot, withCodexWritableRoot } from "./codex/git-writable-root.js";
 
 function assertChildWithPipes(
   child: ChildProcess,
@@ -3881,6 +3883,8 @@ export class CodexAppServerAgentSession implements AgentSession {
   > | null = null;
   private configuredDeveloperInstructions: string | undefined;
   private resolvedSandboxPolicy: Record<string, unknown> | null = null;
+  /** The agent's own git directory, added to a workspace-write sandbox; resolved once per session. */
+  private gitWritableRoot: string | null | undefined;
   private currentThreadId: string | null = null;
   // Codex writes a new thread's rollout at its first turn. Until then the thread exists only
   // in this app-server, so no other app-server can resume it and it is not reported.
@@ -4179,6 +4183,7 @@ export class CodexAppServerAgentSession implements AgentSession {
         ).data ?? [];
       if (!this.readImportedSettings) this.normalizeSpeed();
       await this.loadResolvedConfig();
+      await this.cacheGitWritableRoot();
       await this.loadCollaborationModes();
       await this.loadSkills();
 
@@ -4238,6 +4243,15 @@ export class CodexAppServerAgentSession implements AgentSession {
     const paseoInstructions = composeAgentSystemPrompt(this.config);
     if (!paseoInstructions) return undefined;
     return composeSystemPromptParts(this.configuredDeveloperInstructions, paseoInstructions);
+  }
+
+  private async cacheGitWritableRoot(): Promise<void> {
+    if (this.gitWritableRoot !== undefined) return;
+    // A replaced command (a sandbox launcher, say) owns the sandbox; Paseo adds nothing to it.
+    this.gitWritableRoot =
+      this.deps.runtimeSettings?.command?.mode === "replace" || !this.config.cwd
+        ? null
+        : await resolveCodexGitWritableRoot(this.config.cwd);
   }
 
   private rememberResolvedSandboxPolicy(response: unknown): void {
@@ -4975,10 +4989,11 @@ export class CodexAppServerAgentSession implements AgentSession {
         ...this.resolvedWorkspaceWrite,
         ...this.providerOptions.sandbox_workspace_write,
       };
-      params.sandboxPolicy =
+      const sandboxPolicy =
         this.resolvedSandboxPolicy?.type === nativeType
           ? this.resolvedSandboxPolicy
           : toSandboxPolicy(sandboxPolicyType, workspaceWrite);
+      params.sandboxPolicy = withCodexWritableRoot(sandboxPolicy, this.gitWritableRoot ?? null);
     }
     if (this.hasWorkflowModeOverride) {
       params.approvalsReviewer = preset.approvalsReviewer;
@@ -8913,6 +8928,11 @@ export class CodexAppServerAgentClient implements AgentClient {
     goalsEnabled?: boolean;
     agentId?: string;
     wrap?: AgentLaunchContext["wrap"];
+    /**
+     * Process working directory. Agent sessions pass their cwd so a custom launcher that derives
+     * its sandbox from $PWD starts in the workspace; host-wide probes leave it to the daemon's.
+     */
+    cwd?: string;
   }): Promise<() => ChildProcessWithoutNullStreams> {
     const processPort = this.deps.appServerProcess ?? defaultCodexAppServerProcess;
     const launchPrefix = await processPort.resolvePrefix({ runtimeSettings: this.runtimeSettings });
@@ -8927,6 +8947,7 @@ export class CodexAppServerAgentClient implements AgentClient {
           provider: CODEX_PROVIDER,
           launchPrefix,
           wrap: options.wrap,
+          cwd: options.cwd,
           goalsEnabled: options.goalsEnabled === true,
         },
         "provider.codex.spawn",
@@ -8938,6 +8959,7 @@ export class CodexAppServerAgentClient implements AgentClient {
         args,
         options: {
           wrap: options.wrap,
+          ...(options.cwd ? { cwd: options.cwd } : {}),
           detached,
           stdio: ["pipe", "pipe", "pipe"],
           baseEnv: options.environment,
@@ -8988,6 +9010,7 @@ export class CodexAppServerAgentClient implements AgentClient {
       goalsEnabled,
       agentId: launchContext?.agentId,
       wrap: launchContext?.wrap,
+      cwd: sessionConfig.cwd,
     });
     const session = new CodexAppServerAgentSession(
       sessionConfig,
@@ -9045,6 +9068,8 @@ export class CodexAppServerAgentClient implements AgentClient {
       goalsEnabled,
       agentId: launchContext?.agentId,
       wrap: launchContext?.wrap,
+      // A history read of an agent whose worktree is gone still has to start somewhere.
+      cwd: await resolveResumeProcessCwd(merged.cwd, options?.purpose),
     });
     const session = new CodexAppServerAgentSession(
       merged,
