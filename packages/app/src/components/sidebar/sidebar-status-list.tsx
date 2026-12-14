@@ -138,6 +138,7 @@ interface StatusWorkspaceListProps {
   shortcutIndexByWorkspaceKey: Map<string, number>;
   showShortcutBadges: boolean;
   onWorkspacePress?: () => void;
+  onBeforeSearch?: () => void;
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
@@ -157,6 +158,7 @@ export function SidebarStatusWorkspaceList({
   shortcutIndexByWorkspaceKey,
   showShortcutBadges,
   onWorkspacePress,
+  onBeforeSearch,
   hostBadgeByServerId,
   supportsPinningByServerId,
   onToggleWorkspacePin,
@@ -384,7 +386,11 @@ export function SidebarStatusWorkspaceList({
           )}
         </View>
       ) : null}
-      <WorkspacesSectionHeader ruled={pinnedWorkspaces.length > 0} peek={workspacesPeek !== null} />
+      <WorkspacesSectionHeader
+        ruled={pinnedWorkspaces.length > 0}
+        peek={workspacesPeek !== null}
+        onBeforeSearch={onBeforeSearch}
+      />
       {workspacesCollapsed ? (
         workspacesPeekBody
       ) : (

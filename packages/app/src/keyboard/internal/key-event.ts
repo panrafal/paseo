@@ -102,7 +102,13 @@ export function matchesCombo(
     if (!!combo.ctrl !== event.ctrlKey) return false;
   }
   if (!!combo.alt !== event.altKey) return false;
-  if (!!combo.shift !== event.shiftKey) return false;
+  // Some layouts need Shift to produce the unshifted symbol of this binding.
+  const shiftedLayoutProducesTargetKey =
+    combo.shift !== true &&
+    event.shiftKey &&
+    combo.shiftedKey !== undefined &&
+    event.key.toLowerCase() === combo.key;
+  if (!!combo.shift !== event.shiftKey && !shiftedLayoutProducesTargetKey) return false;
   if (combo.repeat === false && event.repeat) return false;
 
   if (combo.code === "Digit") {

@@ -36,6 +36,19 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     combo: "Ctrl+N",
     when: { mac: false, commandCenter: false, terminal: false },
   },
+  // --- Cycle sidebar grouping ---
+  {
+    id: "sidebar-grouping-cycle-cmd-semicolon-mac",
+    actionId: "paseo/sidebar.grouping.cycle",
+    combo: "Cmd+;",
+    when: { mac: true, commandCenter: false, editable: false, terminal: false },
+  },
+  {
+    id: "sidebar-grouping-cycle-ctrl-semicolon-non-mac",
+    actionId: "paseo/sidebar.grouping.cycle",
+    combo: "Ctrl+;",
+    when: { mac: false, commandCenter: false, editable: false, terminal: false },
+  },
   // --- Search files (switch project on the New Workspace screen) ---
   {
     id: "workspace-project-pick-cmd-p-mac",
