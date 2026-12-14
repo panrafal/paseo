@@ -254,6 +254,7 @@ interface SidebarWorkspaceListProps {
   isRefreshing?: boolean;
   onRefresh?: () => void;
   onWorkspacePress?: () => void;
+  onBeforeSearch?: () => void;
   onAddProject?: () => void;
   onImportSession?: () => void;
   /** Gesture ref for coordinating with parent gestures (e.g., sidebar close) */
@@ -2004,6 +2005,7 @@ export function SidebarWorkspaceList({
   isRefreshing: _isRefreshing = false,
   onRefresh: _onRefresh,
   onWorkspacePress,
+  onBeforeSearch,
   onAddProject,
   onImportSession,
   parentGestureRef,
@@ -2071,6 +2073,7 @@ export function SidebarWorkspaceList({
   const content =
     groupMode !== "project" ? (
       <SidebarGroupedModeList
+        onBeforeSearch={onBeforeSearch}
         workspaceGroups={workspaceGroups}
         pinnedGroups={pinnedGroups}
         workspaceEntriesByKey={workspaceEntriesByKey}
@@ -2088,6 +2091,7 @@ export function SidebarWorkspaceList({
       />
     ) : (
       <ProjectModeList
+        onBeforeSearch={onBeforeSearch}
         projects={projects}
         pinnedGroups={pinnedGroups}
         entriesStore={entriesStore}
@@ -2137,6 +2141,7 @@ function SidebarGroupedModeList({
   projectIconByProjectViewKey,
   shortcutIndexByWorkspaceKey: _projectShortcutIndex,
   onWorkspacePress,
+  onBeforeSearch,
   hostBadgeByServerId,
   supportsPinningByServerId,
   onToggleWorkspacePin,
@@ -2152,6 +2157,7 @@ function SidebarGroupedModeList({
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
   shortcutIndexByWorkspaceKey: Map<string, number>;
   onWorkspacePress?: () => void;
+  onBeforeSearch?: () => void;
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
@@ -2173,6 +2179,7 @@ function SidebarGroupedModeList({
 
   return (
     <SidebarStatusWorkspaceList
+      onBeforeSearch={onBeforeSearch}
       groups={workspaceGroups}
       pinnedWorkspaces={pinnedWorkspaces}
       projectIconByProjectViewKey={projectIconByProjectViewKey}
@@ -2225,6 +2232,7 @@ function ProjectModeList({
   onToggleProjectCollapsed,
   shortcutIndexByWorkspaceKey,
   onWorkspacePress,
+  onBeforeSearch,
   onAddProject,
   onImportSession,
   sidebarFilterEmpty,
@@ -2780,7 +2788,11 @@ function ProjectModeList({
         </View>
       ) : null}
       {showWorkspacesHeader ? (
-        <WorkspacesSectionHeader ruled={pinnedChats.length > 0} peek={workspacesPeek !== null} />
+        <WorkspacesSectionHeader
+          ruled={pinnedChats.length > 0}
+          peek={workspacesPeek !== null}
+          onBeforeSearch={onBeforeSearch}
+        />
       ) : null}
       {showWorkspacesHeader ? workspacesSectionBody : workspacesBody}
     </>
