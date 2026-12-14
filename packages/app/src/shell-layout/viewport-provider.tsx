@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getIsVscode } from "@/constants/platform";
 import { desktopWindowChromeHost } from "@/desktop/window-chrome-host";
 import { resolveWindowChromeObstruction } from "@/utils/desktop-window";
 import { WindowInsetsContext } from "@/window-layout/context";
@@ -43,7 +44,7 @@ export function ViewportProvider({ children }: { children: ReactNode }) {
     };
   }, [snapshot]);
 
-  const isCompact = isCompactViewportWidth(snapshot.width);
+  const isCompact = isCompactViewportWidth(snapshot.width, getIsVscode());
 
   return (
     <ViewportContext.Provider value={snapshot}>

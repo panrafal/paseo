@@ -21,6 +21,7 @@ function createWorkspace(id: string, workspaceDirectory: string): WorkspaceDescr
     scripts: [],
     createdAt: null,
     lastUserMessageAt: null,
+    activityAt: null,
   };
 }
 
