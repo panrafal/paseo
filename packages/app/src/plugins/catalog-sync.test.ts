@@ -1,6 +1,7 @@
 import appPackage from "../../package.json";
 import { afterEach, expect, it } from "vitest";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { defaultHostAppearance, type HostAppearance } from "@/hosts/appearance";
 import type { HostRuntimeSnapshot } from "@/runtime/host-runtime";
 import type { DaemonServerInfo } from "@/stores/session-store";
 import { createPluginAudioOutput } from "./audio-output";
@@ -9,6 +10,7 @@ import { createPluginClientRuntime } from "./client-runtime";
 import { getPluginClientApi } from "./client-state/api";
 import { PluginExecutionApprovals } from "./execution-approval/store";
 import { createPluginHosts } from "./hosts";
+import { createTestHostAppearance } from "./hosts/fixtures";
 import { PluginRegistry } from "./registry";
 
 type Catalog = Awaited<ReturnType<DaemonClient["getPluginCatalog"]>>;
@@ -105,13 +107,13 @@ class FakeDaemonClient extends DaemonClient {
 }
 
 class FakeHostStore {
-  private hostList: Array<{ serverId: string; label: string }> = [];
+  private hostList: Array<{ serverId: string; label: string; appearance: HostAppearance }> = [];
   private clients = new Map<string, DaemonClient | null>();
   private snapshots = new Map<string, HostRuntimeSnapshot | null>();
   private hostListListeners = new Set<() => void>();
   private allListeners = new Set<() => void>();
 
-  getHosts = (): readonly { serverId: string; label: string }[] => this.hostList;
+  getHosts = () => this.hostList;
 
   subscribeHostList = (listener: () => void): (() => void) => {
     this.hostListListeners.add(listener);
@@ -131,7 +133,7 @@ class FakeHostStore {
   setHost(serverId: string, input: { client: DaemonClient | null; connected: boolean }): void {
     const isNew = !this.hostList.some((host) => host.serverId === serverId);
     if (isNew) {
-      this.hostList = [...this.hostList, { serverId, label: serverId }];
+      this.hostList = [...this.hostList, { serverId, label: serverId, appearance: defaultHostAppearance() }];
     }
     this.clients.set(serverId, input.client);
     this.snapshots.set(serverId, {
@@ -169,7 +171,7 @@ class FakeHostStore {
     this.clients.set(newServerId, client);
     this.snapshots.set(newServerId, snapshot ? { ...snapshot, serverId: newServerId } : null);
     this.hostList = this.hostList.map((host) =>
-      host.serverId === oldServerId ? { serverId: newServerId, label: newServerId } : host,
+      host.serverId === oldServerId ? { ...host, serverId: newServerId, label: newServerId } : host,
     );
     this.emitHostList();
     this.emitAll();
@@ -254,7 +256,7 @@ function createHarness(initialApprovals?: Record<string, Record<string, "approve
     createRuntime(installation) {
       evaluations += 1;
       return {
-        hosts: createPluginHosts(hosts, installation.lifetime.signal),
+        hosts: createPluginHosts(hosts, createTestHostAppearance(), installation.lifetime.signal),
         paseo: getPluginClientApi(installation).paseo,
         i18n: installation.i18n,
         rpc: async () => {

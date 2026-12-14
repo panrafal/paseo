@@ -1,5 +1,6 @@
 import { getPluginClientApi } from "./client-state/api";
 import { createPluginHosts } from "./hosts";
+import { createTestHostAppearance } from "./hosts/fixtures";
 import { afterEach, expect, it } from "vitest";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { PluginRegistry } from "./registry";
@@ -25,6 +26,7 @@ function registry(version: string) {
             subscribeAll: () => () => {},
             subscribeHostList: () => () => {},
           },
+          createTestHostAppearance(),
           installation.lifetime.signal,
         ),
         paseo: getPluginClientApi(installation).paseo,
