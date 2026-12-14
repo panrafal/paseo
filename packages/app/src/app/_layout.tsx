@@ -106,7 +106,7 @@ import {
 } from "@/navigation/settings-presentation";
 import { AppRootStack } from "@/navigation/root-stack";
 import { shouldUseDesktopDaemon } from "@/desktop/daemon/desktop-daemon";
-import { AgentNavigationListener } from "@/desktop/agent-navigation";
+import { DesktopNavigationListener } from "@/desktop/navigation";
 import { LegacyAgentSkillsMigration } from "@/agent-skills/legacy-migration";
 import { legacyFavoriteProfileMigration } from "@/agent-profiles/migration";
 import { listenToDesktopEvent } from "@/desktop/electron/events";
@@ -887,7 +887,7 @@ function AppShell() {
         <SettingsRouteEntryBridge />
         <HorizontalScrollProvider>
           <OpenProjectListener />
-          <AgentNavigationListener />
+          <DesktopNavigationListener />
           <AppContainer chromeEnabled={shouldShowAppChrome}>
             <WorkspaceRouteNavigationBridge />
             <RootStack />

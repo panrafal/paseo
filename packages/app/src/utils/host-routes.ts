@@ -420,6 +420,7 @@ interface NewWorkspaceRouteOptions {
   draftId?: string;
   /** Starts the workspace with no project. */
   noProject?: boolean;
+  initialPrompt?: string;
 }
 
 function buildNewWorkspaceSearch(options: NewWorkspaceRouteOptions): string {
@@ -442,6 +443,9 @@ function buildNewWorkspaceSearch(options: NewWorkspaceRouteOptions): string {
   }
   if (options.noProject) {
     params.set("noProject", "1");
+  }
+  if (options.initialPrompt) {
+    params.set("q", options.initialPrompt);
   }
   return params.toString();
 }
