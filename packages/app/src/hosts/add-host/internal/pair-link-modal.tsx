@@ -9,6 +9,7 @@ import { useHosts, useHostMutations, type PasswordRequiredPairing } from "@/runt
 import { uriHostLabel } from "./direct-connection";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { getIsElectron, isWeb } from "@/constants/platform";
+import { formatHostConnectionError } from "@/runtime/relay-auth";
 import {
   isPasswordRefusal,
   resolveHostRefusal,
@@ -162,7 +163,9 @@ function PairLinkModalContent({
           return;
         }
         const message =
-          error instanceof Error ? error.message : t("pairing.link.errors.unableToPair");
+          error instanceof Error
+            ? formatHostConnectionError(error.message, t)
+            : t("pairing.link.errors.unableToPair");
         setErrorMessage(message);
         if (!isMobile) {
           Alert.alert(t("pairing.link.alert.failedTitle"), message);
