@@ -177,6 +177,10 @@ function usesDesktopTransport(connection: HostConnection): boolean {
   );
 }
 
+function resolveProbePassword(password: string | undefined): Pick<DaemonClientConfig, "password"> {
+  return password === undefined ? {} : { password };
+}
+
 export async function buildClientConfig(
   connection: HostConnection,
   serverId?: string,
@@ -209,7 +213,7 @@ export async function buildClientConfig(
     webSocketFactory: createAppWebSocketFactory(),
     frameCodecs: createAppFrameCodecs(),
     reconnect: { enabled: false },
-    ...(options.password !== undefined ? { password: options.password } : {}),
+    ...resolveProbePassword(options.password),
     ...(options.capabilities ? { capabilities: options.capabilities } : {}),
     ...(options.trace ? { trace: options.trace } : {}),
     createPluginClientBundleStore: options.createPluginClientBundleStore,
