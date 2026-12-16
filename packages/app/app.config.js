@@ -18,8 +18,8 @@ const { getAppConfigVersion } = require("./native-release-version");
 // project, its own Expo account. Unset everywhere except a fork build, so
 // upstream builds are byte-identical.
 const forkPackageId = process.env.APP_PACKAGE_ID;
-const forkEasProjectId = process.env.EAS_PROJECT_ID;
-const forkEasOwner = process.env.EAS_OWNER;
+const forkEasProjectId = process.env.EAS_PROJECT_ID ?? "0e7f65ce-0367-46c8-a238-2b65963d235a";
+const forkEasOwner = process.env.EAS_OWNER ?? "getpaseo";
 
 function readTrimmedEnv(key) {
   const value = process.env[key];
@@ -272,9 +272,9 @@ module.exports = ({ config } = {}) => {
       diagnosticBuildTime: process.env.PASEO_DIAGNOSTIC_BUILD_TIME,
       router: {},
       eas: {
-        projectId: forkEasProjectId ?? "0e7f65ce-0367-46c8-a238-2b65963d235a",
+        projectId: forkEasProjectId,
       },
     },
-    owner: forkEasOwner ?? "getpaseo",
+    owner: forkEasOwner,
   };
 };
