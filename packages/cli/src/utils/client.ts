@@ -3,8 +3,8 @@ import { hostname } from "node:os";
 import path from "node:path";
 import {
   createLeanHostClient,
-  parseHostTarget,
   type DaemonClientCore,
+  parseHostTarget,
 } from "@getpaseo/client/node/lean";
 import type { HelloClientInfo, HelloClientPlatform } from "@getpaseo/protocol/daemon-clients";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
@@ -20,6 +20,8 @@ import {
   normalizeLoopbackToLocalhost,
   parseConnectionUri,
 } from "@getpaseo/protocol/daemon-endpoints";
+import type { ConnectionOffer } from "@getpaseo/protocol/connection-offer";
+import type { RelayAuthProof } from "@getpaseo/client/internal/daemon-client";
 import { getOrCreateCliClientId } from "./client-id.js";
 import { resolveCliVersion } from "../version.js";
 
@@ -54,6 +56,8 @@ export function buildDaemonConnectionCommandError(options: ConnectOptions & { er
   if (error && typeof error === "object" && "message" in error) message = String(error.message);
   if (options.target.kind === "endpoint")
     message = message.replaceAll(options.target.host, describeDaemonTarget(options.target));
+  if (message.startsWith("Cannot connect to daemon at "))
+    return error as { code: string; message: string; details: string };
   let code = "DAEMON_UNREACHABLE";
   if (typeof error === "object" && error !== null && "code" in error) code = String(error.code);
   else if (message === "Password required") code = "AUTH_REQUIRED";
@@ -178,6 +182,19 @@ function resolveCliClientInfo(): HelloClientInfo {
   };
 }
 
+/**
+ * The CLI keeps no device credential, so each run proves itself again. A daemon
+ * password is preferred: it does not use up the link's one-time token and, with
+ * issueCredential false, adds no row to the host's device list.
+ */
+function resolveRelayOfferProof(
+  offer: ConnectionOffer,
+  password: string | undefined,
+): RelayAuthProof | null {
+  if (password) return { method: "password", password };
+  return offer.pairing ? { method: "token", token: offer.pairing.token } : null;
+}
+
 async function connectSelectedDaemon(options: ConnectOptions): Promise<DaemonClient> {
   const timeout = options.timeout ?? defaultConnectTimeout(options.target);
   const home = resolveClientPaseoHome(options.target);
@@ -197,6 +214,8 @@ async function connectSelectedDaemon(options: ConnectOptions): Promise<DaemonCli
         ? readLegacyLocalCredential(home)
         : await resolveLegacyLocalCredentialForPreIpcEndpoint(home, host);
   }
+  const parsedTarget = parseHostTarget(host);
+  const offer = parsedTarget.kind === "socket" ? parsedTarget.offer : undefined;
   const client = createLeanHostClient(host, {
     clientId: await getOrCreateCliClientId(home),
     clientType: "cli",
@@ -208,6 +227,15 @@ async function connectSelectedDaemon(options: ConnectOptions): Promise<DaemonCli
     },
     ...(password ? { password } : {}),
     ...(legacyLocalCredential ? { legacyLocalCredential } : {}),
+    ...(offer
+      ? {
+          relayAuth: {
+            resolveProof: async () => resolveRelayOfferProof(offer, password),
+            label: "Paseo CLI",
+            issueCredential: false,
+          },
+        }
+      : {}),
     connectTimeoutMs: timeout,
     reconnect: { enabled: false },
   });
@@ -216,6 +244,16 @@ async function connectSelectedDaemon(options: ConnectOptions): Promise<DaemonCli
     return client;
   } catch (error) {
     await client.close();
+    if (offer) {
+      const message = error instanceof Error ? error.message : String(error);
+      const { describeRelayOfferFailure } = await import("./relay-offer-failure.js");
+      const guidance = describeRelayOfferFailure([message, client.lastError]);
+      const lastError =
+        client.lastError && client.lastError !== message ? ` (${client.lastError})` : "";
+      throw new Error(`Failed to connect via relay offer: ${guidance ?? message + lastError}`, {
+        cause: error,
+      });
+    }
     throw error;
   }
 }

@@ -93,7 +93,7 @@ import {
 } from "@/stores/session-store";
 import { useFilePicker } from "@/hooks/use-file-picker";
 import { useFileDrop } from "@/components/file-drop/use-file-drop";
-import type { DroppedItem } from "@/components/file-drop/types";
+import type { DroppedItem, FileDropIntent } from "@/components/file-drop/types";
 import {
   MessageInput,
   type AttachmentMenuItem,
@@ -187,7 +187,8 @@ import { ComposerQueueTrack } from "@/composer/queue/track";
 import { ComposerInputCap } from "@/composer/dock";
 import { useHostFeature } from "@/runtime/host-features";
 import { useWorkspaceAttachmentsForScopes } from "@/attachments/workspace-attachments-store";
-import { droppedItemsToSelectedFiles } from "@/composer/attachments/drop";
+import { droppedItemsToSelectedFiles, splitDroppedImagePaths } from "@/composer/attachments/drop";
+import { resolveRasterImageMimeType } from "@/attachments/file-types";
 import { ComposerGithubPicker } from "./github-picker";
 import { AttachmentLightbox, type ImageLightboxSource } from "@/components/attachment-lightbox";
 import { openExternalUrl } from "@/utils/open-external-url";
@@ -216,10 +217,55 @@ const composerImageAttachmentPersister: Pick<
   persistFromDataUrl: persistAttachmentFromDataUrl,
   persistFromFileUri: persistAttachmentFromFileUri,
 };
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
+import { appendFileMentionPaths, formatFileMentionTarget } from "@/utils/file-mention-autocomplete";
+import { resolveDroppedFileMentionPath } from "@/workspace/file-drop-mentions";
+import { useComposerMentionInbox } from "@/composer/mention-inbox";
 
 type AttachmentListUpdater =
   | UserComposerAttachment[]
   | ((prev: UserComposerAttachment[]) => UserComposerAttachment[]);
+
+function splitDroppedItemsForMentions(input: {
+  items: DroppedItem[];
+  cwd: string;
+  intent: FileDropIntent;
+}): {
+  mentionPaths: string[];
+  uploadItems: DroppedItem[];
+} {
+  const mentionPaths: string[] = [];
+  const uploadItems: DroppedItem[] = [];
+  for (const item of input.items) {
+    if (item.kind !== "file-uri") {
+      uploadItems.push(item);
+      continue;
+    }
+
+    // "attach" skips the mention. So does a file outside the agent's cwd, which has no mention
+    // that would resolve — both fall through to the upload below.
+    const relativePath =
+      input.intent === "attach"
+        ? null
+        : resolveDroppedFileMentionPath({ path: item.path, cwd: input.cwd });
+    if (relativePath) {
+      mentionPaths.push(relativePath);
+    } else {
+      uploadItems.push({ kind: "desktop-path", path: item.path });
+    }
+  }
+  return { mentionPaths, uploadItems };
+}
+
+async function persistDroppedImagePaths(paths: readonly string[]): Promise<ImageAttachment[]> {
+  const persisted = await Promise.all(
+    paths.map(async (path) => {
+      const mimeType = resolveRasterImageMimeType({ path });
+      return mimeType ? await persistAttachmentFromFileUri({ uri: path, mimeType }) : null;
+    }),
+  );
+  return persisted.filter((attachment) => attachment !== null);
+}
 
 const EMPTY_ATTACHMENT_SCOPE_KEYS: readonly string[] = [];
 const NO_PLUGIN_CLIENT_SLASH_COMMANDS: PluginClientSlashCommand[] = [];
@@ -487,6 +533,7 @@ interface ComposerKeyboardActionArgs {
   messageInputRef: { current: MessageInputRef | null };
   isAgentRunning: boolean;
   isConnected: boolean;
+  showVoice: boolean;
   handleCancelAgent: () => void;
   focusMessageInputForKeyboardAction: () => void;
 }
@@ -499,9 +546,18 @@ function runComposerKeyboardAction(
     messageInputRef,
     isAgentRunning,
     isConnected,
+    showVoice,
     handleCancelAgent,
     focusMessageInputForKeyboardAction,
   } = args;
+
+  if (
+    !showVoice &&
+    (invocation.actionId.startsWith("paseo/message-input.dictation") ||
+      invocation.actionId.startsWith("paseo/message-input.voice"))
+  ) {
+    return DECLINED;
+  }
 
   if (invocation.actionId === "paseo/agent.interrupt") {
     if (messageInputRef.current?.runKeyboardAction("dictation-cancel")) return;
@@ -941,6 +997,7 @@ function ComposerContentImpl({
 }: ComposerContentProps) {
   const mode = resolveComposerInputMode(inputMode);
   const { t } = useTranslation();
+  const showVoice = getWorkspaceSurfaceConfig().showVoice;
   const client = useHostRuntimeClient(serverId);
   const isConnected = useHostRuntimeIsConnected(serverId);
   const agentDirectoryStatus = useHostRuntimeAgentDirectoryStatus(serverId);
@@ -1008,6 +1065,7 @@ function ComposerContentImpl({
     void getHostRuntimeStore().recoverFailedStartupSettings(serverId, agentId, "discard");
   }, [agentId, serverId]);
 
+  const { isActiveComposer, reportInputFocus } = useComposerKeyboardScope();
   const isCompactFormFactor = useIsCompactFormFactor();
   const { width: viewportWidth } = useViewportSnapshot();
   const isCompactLayout = resolveCompactLayout({
@@ -1137,7 +1195,6 @@ function ComposerContentImpl({
   );
   const isInputLive = useIsInputLive(messageInputRef);
   const isPanelActive = useRetainedPanelActive();
-  const { isActiveComposer, reportInputFocus } = useComposerKeyboardScope();
   const inputRevealed = isPanelActive && isActiveComposer;
   const isActiveComposerRef = useRef(isActiveComposer);
   isActiveComposerRef.current = isActiveComposer;
@@ -1364,6 +1421,38 @@ function ComposerContentImpl({
   useEffect(() => {
     onFocusInput?.(focusInput);
   }, [focusInput, onFocusInput]);
+
+  const addFileMentions = useCallback(
+    (relativePaths: string[]) => {
+      // The live snapshot, not the text source: a mounted input owns its text and the source
+      // lags behind whatever the user has typed since the last draft commit.
+      const currentText =
+        messageInputRef.current?.getInputSnapshot().text ?? textSource.getSnapshot();
+      const nextInput = appendFileMentionPaths({ text: currentText, relativePaths });
+      if (nextInput === currentText) {
+        return;
+      }
+      // replaceUserInput, never setUserInput. The input is uncontrolled, so a state-only update
+      // reaches the draft and never the field — which is what silently swallowed dropped files.
+      replaceUserInput(nextInput, { start: nextInput.length, end: nextInput.length });
+      cursor.setState(nextInput.length);
+      messageInputRef.current?.focus();
+    },
+    [cursor, replaceUserInput, textSource],
+  );
+
+  // "Send to Paseo" and anything else outside the React tree that wants a file in the prompt.
+  useComposerMentionInbox((references) => {
+    const paths = references.flatMap((reference) => {
+      const mentionPath = resolveDroppedFileMentionPath({ path: reference.path, cwd });
+      return mentionPath ? [formatFileMentionTarget(mentionPath, reference.selection)] : [];
+    });
+    if (paths.length === 0) {
+      return false;
+    }
+    addFileMentions(paths);
+    return true;
+  }, isActiveComposer);
 
   const submitMessage = useCallback(
     async (text: string, submitAttachments: ComposerAttachment[]) => {
@@ -1720,9 +1809,17 @@ function ComposerContentImpl({
   }, [client, pickFiles, t, uploadSelectedFiles]);
 
   const handleGenericFilesDropped = useCallback(
-    async (items: DroppedItem[]) => {
+    async (items: DroppedItem[], intent: FileDropIntent) => {
       try {
-        const files = droppedItemsToSelectedFiles(items);
+        const { mentionPaths, uploadItems } = splitDroppedItemsForMentions({ items, cwd, intent });
+        if (mentionPaths.length > 0) {
+          addFileMentions(mentionPaths);
+        }
+        const { imagePaths, otherItems } = splitDroppedImagePaths(uploadItems);
+        if (imagePaths.length > 0) {
+          addImages(await persistDroppedImagePaths(imagePaths));
+        }
+        const files = droppedItemsToSelectedFiles(otherItems);
         if (files.length === 0) return;
         if (!client || !isConnected) {
           toastErrorRef.current(t("composer.errors.daemonClientDisconnected"));
@@ -1737,7 +1834,7 @@ function ComposerContentImpl({
         );
       }
     },
-    [client, focusInput, isConnected, t, uploadSelectedFiles],
+    [addFileMentions, addImages, client, cwd, focusInput, isConnected, t, uploadSelectedFiles],
   );
 
   const handleRemoveAttachment = useCallback(
@@ -1898,7 +1995,7 @@ function ComposerContentImpl({
         isVoiceModeForAgent,
         hasAgent,
         isAgentRunning,
-        showVoice: mode.showVoice,
+        showVoice: showVoice && mode.showVoice,
       }) ? (
         <View style={styles.rightControls}>
           <ComposerVoiceModeButton
@@ -1922,6 +2019,7 @@ function ComposerContentImpl({
       isVoiceSwitching,
       mode.showVoice,
       realtimeVoiceButtonStyle,
+      showVoice,
       t,
       voiceToggleKeys,
     ],
@@ -2205,8 +2303,7 @@ function ComposerContentImpl({
       onGenericFiles: handleGenericFilesDropped,
       onWorkspaceFile: handleWorkspaceFileDropped,
     },
-    // A mode without attachments refuses files by any route, not only the button.
-    { disabled: isSubmitLoadingVisible || !mode.showAttachments },
+    { disabled: isSubmitLoadingVisible || !mode.showAttachments, active: isActiveComposer },
   );
 
   // Focusing the composer on a touch screen raises the on-screen keyboard over the conversation.
@@ -2309,6 +2406,7 @@ function ComposerContentImpl({
         onPasteImages={mode.showAttachments ? handleNativePasteImages : undefined}
         client={client}
         isReadyForDictation={isDictationReady}
+        showVoice={showVoice && mode.showVoice}
         placeholder={messagePlaceholder}
         autoFocus={messageInputAutoFocus}
         autoFocusKey={`${serverId}:${agentId}:${autoFocusKey ?? ""}`}
@@ -2354,6 +2452,7 @@ function ComposerContentImpl({
         messageInputRef={messageInputRef}
         isAgentRunning={isAgentRunning}
         isConnected={isConnected}
+        showVoice={showVoice && mode.showVoice}
         handleCancelAgent={handleCancelAgent}
         focusMessageInputForKeyboardAction={focusMessageInputForKeyboardAction}
       />

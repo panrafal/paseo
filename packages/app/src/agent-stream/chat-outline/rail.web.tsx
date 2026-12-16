@@ -17,6 +17,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 import { StyleSheet } from "react-native-unistyles";
 import { useRetainedPanelActive } from "@/components/retained-panel";
+import { getIsVscode } from "@/constants/platform";
 import { hasFinePointer } from "@/hooks/pointer-capabilities";
 import { useHoverSafeZone } from "@/hooks/use-hover-safe-zone";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
@@ -390,7 +391,7 @@ export const ChatOutlineRail = memo(function ChatOutlineRail({
     <>
       <View
         ref={railRef}
-        style={isLong ? styles.railCapped : styles.rail}
+        style={[isLong ? styles.railCapped : styles.rail, getIsVscode() && styles.vscodeRail]}
         role="tablist"
         testID="chat-outline-rail"
         onPointerDown={handlePointerDownRail}
@@ -517,7 +518,7 @@ const ChatOutlineSlot = memo(function ChatOutlineSlot({
   return (
     <View style={fixedHeight ? styles.slotFixed : styles.slot} onPointerEnter={handlePointerEnter}>
       <Pressable
-        style={styles.target}
+        style={[styles.target, getIsVscode() && styles.vscodeTarget]}
         onPress={handlePress}
         onFocus={handleFocus}
         onBlur={handleBlur}
@@ -568,6 +569,7 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     zIndex: 2,
   },
+  vscodeRail: { left: 0 },
   // Slots tile the rail with no gaps, so every pixel of the column belongs to a prompt even
   // when a long conversation squeezes them well below their resting height.
   slot: {
@@ -593,6 +595,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingLeft: theme.spacing[1],
     borderRadius: theme.borderRadius.base,
   },
+  vscodeTarget: { paddingLeft: 0 },
   // At rest the pills use low-emphasis chrome so the column stays readable peripherally
   // without competing with the transcript. Attention is the only foreground state.
   pill: {

@@ -136,6 +136,11 @@ export async function expectSidebarItemHidden(page: Page, key: string): Promise<
           return `plugin-sidebar-${pluginId}-${itemId}`;
         })();
   await expect(page.locator(`[data-testid="${testID}"]:visible`)).toHaveCount(0);
+  if (key === "search") {
+    await expect(page.locator('[data-testid="sidebar-command-center-search"]:visible')).toHaveCount(
+      0,
+    );
+  }
 }
 
 export async function expectStoredSidebarNav(

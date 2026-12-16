@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
-import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
+import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitch } from "@/components/settings";
 import { FormTextInput } from "@/components/ui/form-field";
 import { parseTerminalScrollbackLines, useAppSettings } from "@/hooks/use-settings";
 
@@ -22,6 +22,13 @@ export function TerminalSection() {
       void updateSettings({ terminalScrollbackLines: nextValue });
     }
   }, [scrollbackValue, settings.terminalScrollbackLines, updateSettings]);
+
+  const handleConfirmTerminalCloseChange = useCallback(
+    (confirmTerminalClose: boolean) => {
+      void updateSettings({ confirmTerminalClose });
+    },
+    [updateSettings],
+  );
 
   useEffect(() => {
     setScrollbackValue(String(settings.terminalScrollbackLines));
@@ -47,6 +54,12 @@ export function TerminalSection() {
             accessibilityLabel={t("settings.general.terminalScrollback.accessibilityLabel")}
           />
         </SettingsRow>
+        <SettingsSwitch
+          label={t("settings.general.confirmTerminalClose.label")}
+          hint={t("settings.general.confirmTerminalClose.description")}
+          value={settings.confirmTerminalClose}
+          onValueChange={handleConfirmTerminalCloseChange}
+        />
       </SettingsCard>
     </SettingsSection>
   );

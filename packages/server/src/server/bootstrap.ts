@@ -100,7 +100,11 @@ export async function fanOutReconciledWorkspaceUpdates(input: {
   );
 }
 
-import { VoiceAssistantWebSocketServer, isDaemonOriginAllowed } from "./websocket-server.js";
+import {
+  OWNER_SESSION_ADMISSION,
+  VoiceAssistantWebSocketServer,
+  isDaemonOriginAllowed,
+} from "./websocket-server.js";
 import { WorkspaceSetupRuntime } from "./workspace-setup-runtime.js";
 import { createWorkspaceLabelService } from "./workspace-labels/index.js";
 import { createChangeRequestRouter } from "../services/change-request-router.js";
@@ -146,6 +150,7 @@ import {
 } from "./workspace-registry.js";
 import { workspaceRegistryFiles } from "./workspace-registry-storage.js";
 import { CheckoutDiffManager } from "./checkout-diff-manager.js";
+import { ScheduleStore } from "./schedule/store.js";
 import { ScheduleService } from "./schedule/service.js";
 import { DaemonConfigStore, type MutableDaemonConfig } from "./daemon-config-store.js";
 import {
@@ -187,6 +192,8 @@ import { applyTerminalAgentHookSetting } from "../terminal/agent-hooks/terminal-
 import { daemonKeyFingerprint, loadOrCreateDaemonKeyPair } from "./daemon-keypair.js";
 import { createRelayRuntime, type RelayRuntime } from "./relay-runtime.js";
 import { admitSecuredRelaySocket } from "./websocket/secure-relay-ingress.js";
+import { createRelayPasswordBinding, RelayAuthenticator } from "./relay-auth/authenticator.js";
+import { RelayDeviceStore } from "./relay-auth/store.js";
 import type { PushNotifications, PushNotificationSender } from "./push/index.js";
 import { getOrCreateServerId } from "./server-id.js";
 import { resolveDaemonVersion } from "./daemon-version.js";
@@ -431,6 +438,7 @@ export interface PaseoDaemonConfig {
   relayUseTls?: boolean;
   relayPublicUseTls?: boolean;
   deprecatedConfigWarnings?: string[];
+  relayDeviceAuth?: boolean;
   webUi?: {
     enabled: boolean;
     distDir: string | null;
@@ -1062,7 +1070,10 @@ async function assemblePaseoDaemon({
   workspaceRegistry = new FileBackedWorkspaceRegistry(workspaceRegistryFile.filePath, logger, {
     legacyFilePath: workspaceRegistryFile.legacyFilePath,
   });
+  const scheduleStore = new ScheduleStore(path.join(config.paseoHome, "schedules"), logger);
   const workspaceLabelService = createWorkspaceLabelService({
+    scheduleStore,
+    logger,
     paseoHome: config.paseoHome,
     workspaceRegistry,
   });
@@ -1601,7 +1612,7 @@ async function assemblePaseoDaemon({
     }
   };
   const scheduleService = new ScheduleService({
-    paseoHome: config.paseoHome,
+    store: scheduleStore,
     logger,
     agentManager,
     agentStorage,
@@ -1609,6 +1620,7 @@ async function assemblePaseoDaemon({
     createDirectoryWorkspace: createScheduleLocalWorkspaceExternal,
     createPaseoWorktreeWorkspace: createSchedulePaseoWorktreeExternal,
     archiveWorkspace: archiveScheduleWorkspaceExternal,
+    workspaceLabels: workspaceLabelService,
   });
   // Only occurrences before recovery count as downtime. Later slots wait for plugin startup.
   await scheduleService.recover();
@@ -2269,6 +2281,7 @@ async function assemblePaseoDaemon({
                   return appBaseUrl;
                 },
                 desktopManaged: config.desktopManaged === true,
+                relayDeviceAuth: config.relayDeviceAuth === true,
                 getRelayConfig: () => ({
                   ...(relayRuntime?.getConfig() ?? {
                     enabled: daemonConfigStore.get().relay?.enabled ?? relayEnabled,
@@ -2318,6 +2331,16 @@ async function assemblePaseoDaemon({
             await listeners.apply(config.listen);
             wsServer.beginAcceptingConnections();
             const relaySecurityLogger = logger.child({ module: "relay-security" });
+            const relayAuthenticator = config.relayDeviceAuth
+              ? new RelayAuthenticator({
+                  store: new RelayDeviceStore({ paseoHome: config.paseoHome, logger }),
+                  password: createRelayPasswordBinding({
+                    hash: config.auth?.password,
+                    environmentPassword: process.env.PASEO_PASSWORD,
+                    salt: daemonKeyPair.publicKeyB64,
+                  }),
+                })
+              : undefined;
             relayRuntime = createRelayRuntime({
               config: {
                 enabled: relayEnabled,
@@ -2335,14 +2358,17 @@ async function assemblePaseoDaemon({
                     logger: relaySecurityLogger,
                     requireProtectedMode: () =>
                       daemonConfigStore.get().relay?.requireProtectedSecurity !== false,
+                    ...(relayAuthenticator ? { authenticator: relayAuthenticator } : {}),
                   },
                   async (secured) => {
                     if (!wsServer) throw new Error("WebSocket server is not ready");
-                    await wsServer.attachExternalSocket(secured.socket, {
-                      ...metadata,
-                      transport: "relay",
-                      securityMode: secured.securityMode,
-                    });
+                    // A relay-authenticated peer skips the hello password. Without
+                    // device auth, admission still checks hello.auth as for direct sockets.
+                    await wsServer.attachExternalSocket(
+                      secured.socket,
+                      { ...metadata, transport: "relay", securityMode: secured.securityMode },
+                      secured.relayAuthenticated ? OWNER_SESSION_ADMISSION : null,
+                    );
                   },
                 ),
               serverId,
