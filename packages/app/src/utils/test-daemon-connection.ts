@@ -209,7 +209,7 @@ export async function buildClientConfig(
     webSocketFactory: createAppWebSocketFactory(),
     frameCodecs: createAppFrameCodecs(),
     reconnect: { enabled: false },
-    password: options.password,
+    ...(options.password !== undefined ? { password: options.password } : {}),
     ...(options.capabilities ? { capabilities: options.capabilities } : {}),
     ...(options.trace ? { trace: options.trace } : {}),
     createPluginClientBundleStore: options.createPluginClientBundleStore,

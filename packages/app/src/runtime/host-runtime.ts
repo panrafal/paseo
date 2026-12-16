@@ -698,7 +698,7 @@ function createDefaultDeps(
                 transportType:
                   connection.type === "directSocket" ? ("socket" as const) : ("pipe" as const),
                 transportPath: connection.path,
-                ...(host.serverId ? { serverId: host.serverId } : {}),
+                serverId: host.serverId,
               };
         return new DaemonClient({
           ...base,
