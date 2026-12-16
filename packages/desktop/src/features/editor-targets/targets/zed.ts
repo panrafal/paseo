@@ -1,7 +1,7 @@
 import type { EditorTarget, EditorTargetLaunchInput, RemoteDestination } from "../target.js";
 import { cliRemoteDestinationKinds, encodeRemotePath } from "../remote.js";
 
-const COMMANDS = ["zed", "zeditor"] as const;
+const COMMANDS = ["zed", "zeditor", "dev.zed.Zed"] as const;
 
 function location(input: EditorTargetLaunchInput): string {
   if (!input.line) return input.filePath!;

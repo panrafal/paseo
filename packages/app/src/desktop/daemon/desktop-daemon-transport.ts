@@ -44,6 +44,9 @@ export function buildDesktopDaemonTransportUrl(target: DesktopDaemonTransportTar
     url.searchParams.set("endpoint", target.endpoint);
   } else {
     url.searchParams.set("path", target.transportPath);
+    if (target.serverId) {
+      url.searchParams.set("serverId", target.serverId);
+    }
   }
   return url.toString();
 }
@@ -65,7 +68,8 @@ function parseDesktopDaemonTransportUrl(url: string): DesktopDaemonTransportTarg
   if (transportType === "socket" || transportType === "pipe") {
     const transportPath = parsed.searchParams.get("path")?.trim() ?? "";
     if (transportPath) {
-      return { transportType, transportPath };
+      const serverId = parsed.searchParams.get("serverId")?.trim() || undefined;
+      return { transportType, transportPath, ...(serverId ? { serverId } : {}) };
     }
   }
   throw new Error(`Invalid desktop transport target: ${url}`);

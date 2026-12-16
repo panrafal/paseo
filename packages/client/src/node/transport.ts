@@ -1,10 +1,10 @@
+import { connect } from "node:net";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import type { Agent } from "node:http";
 import { WebSocket } from "ws";
 import {
   isLocalHostTarget,
-  localListenOfHostTarget,
   parseHostTarget,
   type HostTarget,
   type HostTransportSpec,
@@ -25,11 +25,6 @@ export interface HostTransportOptions {
   webSocketAgent?: (url: string) => Agent | undefined;
   /** Environment for the `ssh` child of ssh:// hosts; defaults to this process's environment. */
   sshEnv?: NodeJS.ProcessEnv;
-  /**
-   * Reads the credential of the daemon on this machine listening on `listen`.
-   * A routed spec's origin session authenticates with it when `via` dials that address.
-   */
-  localCredential?: (listen: string) => string | null | Promise<string | null>;
   /** How long a routed spec's origin session may take to connect. */
   connectTimeoutMs?: number;
 }
@@ -206,12 +201,12 @@ export function createHostTransportFactory(
       let assertOutboundCapacity = (bytes: number) => budget.assertCapacity(bytes);
       let factory = createWebSocketTransportFactory((url, socketOptions) => {
         const socket = new WebSocket(
-          socketPath && url.startsWith("ws+unix:") ? `ws+unix://${socketPath}:/ws` : url,
+          socketPath ? "ws://localhost/ws" : url,
           socketOptions?.protocols,
           {
             headers: socketOptions?.headers,
             agent: socketPath ? undefined : options.webSocketAgent?.(url),
-            ...(socketPath ? { socketPath } : {}),
+            ...(socketPath ? { createConnection: () => connect(socketPath) } : {}),
             maxPayload: 100 * 1024 * 1024,
           },
         );
@@ -303,8 +298,6 @@ function createRoutedTransportFactory(
   budget: HostTransportBudget,
   options: HostTransportOptions,
 ): DaemonTransportFactory {
-  const listen = localListenOfHostTarget(parseHostTarget(spec.via));
-  const { localCredential } = options;
   return (attemptOptions: DaemonTransportAttempt) =>
     deferredTransport({ local: false }, async (scope) => {
       // The full client loads the AOT protocol validator, so only routed specs import it.
@@ -321,9 +314,6 @@ function createRoutedTransportFactory(
           ...(options.webSocketAgent ? { webSocketAgent: options.webSocketAgent } : {}),
           ...(options.sshEnv ? { sshEnv: options.sshEnv } : {}),
           ...(spec.originPassword ? { password: spec.originPassword } : {}),
-          ...(listen && localCredential
-            ? { localCredential: async () => (await localCredential(listen)) ?? undefined }
-            : {}),
         },
         budget,
       );

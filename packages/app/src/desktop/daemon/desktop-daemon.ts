@@ -19,6 +19,7 @@ export interface DesktopDaemonStatus {
   serverId: string;
   status: DesktopDaemonState;
   listen: string | null;
+  ownerEndpoint?: string;
   hostname: string | null;
   pid: number | null;
   home: string;
@@ -68,6 +69,7 @@ export interface LocalSocketTransportTarget {
   [key: string]: unknown;
   transportType: "socket" | "pipe";
   transportPath: string;
+  serverId?: string;
   protocols?: string[];
 }
 
@@ -145,6 +147,7 @@ function parseDesktopDaemonStatus(raw: unknown): DesktopDaemonStatus {
     serverId: toStringOrNull(raw.serverId) ?? "",
     status: parseDesktopDaemonState(raw.status),
     listen: toStringOrNull(raw.listen),
+    ownerEndpoint: toStringOrNull(raw.ownerEndpoint) ?? undefined,
     hostname: toStringOrNull(raw.hostname),
     pid: toNumberOrNull(raw.pid),
     home: toStringOrNull(raw.home) ?? "",

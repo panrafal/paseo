@@ -23,6 +23,8 @@ export type {
   PluginHookPayload,
   PluginHookResult,
   PluginHookContext,
+  PluginHookChecks,
+  PluginArchiveWarning,
   PluginHookWorkspace,
   PluginHookWorktree,
   PluginWorktreeCreateRequest,
