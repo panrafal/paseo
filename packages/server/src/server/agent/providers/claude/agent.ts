@@ -2754,6 +2754,8 @@ class ClaudeAgentSession implements AgentSession {
   private mainTurnInFlight = false;
   private foregroundHasVisibleActivity = false;
   private activeTurnHasAssistantText = false;
+  private finalModelText: string | null = null;
+
   /**
    * The reply Claude Code writes when a turn stops on an API error ("You've hit your session
    * limit", "API Error: 529 ..."), held back until the result says whether the turn failed: a
@@ -2932,7 +2934,7 @@ class ClaudeAgentSession implements AgentSession {
     this.activeForegroundTurnId = turnId;
     this.notificationTurnId = null;
     this.foregroundHasVisibleActivity = false;
-    this.activeTurnHasAssistantText = false;
+    this.resetTurnText();
     this.withheldErrorReply = [];
     this.contextUsage.beginTurn();
     this.transitionTurnState("foreground", "foreground turn started");
@@ -4794,6 +4796,11 @@ class ClaudeAgentSession implements AgentSession {
     return message.toLowerCase().includes("request was aborted");
   }
 
+  private resetTurnText(): void {
+    this.activeTurnHasAssistantText = false;
+    this.finalModelText = null;
+  }
+
   private finishForegroundTurn(
     event: Extract<AgentStreamEvent, { type: "turn_completed" | "turn_failed" | "turn_canceled" }>,
   ): void {
@@ -4805,7 +4812,7 @@ class ClaudeAgentSession implements AgentSession {
     this.activeForegroundQuery = null;
     this.activeForegroundInput = null;
     this.cancelCurrentTurn = null;
-    this.activeTurnHasAssistantText = false;
+    this.resetTurnText();
     this.compactionMarkerOpen = false;
     this.syncTurnState("foreground turn terminal");
   }
@@ -4824,13 +4831,13 @@ class ClaudeAgentSession implements AgentSession {
         this.activeForegroundQuery = null;
         this.activeForegroundInput = null;
         this.cancelCurrentTurn = null;
-        this.activeTurnHasAssistantText = false;
+        this.resetTurnText();
         this.syncTurnState("foreground turn terminal");
       } else if (this.autonomousTurn) {
         this.autonomousTurn = null;
         this.activeForegroundQuery = null;
         this.activeForegroundInput = null;
-        this.activeTurnHasAssistantText = false;
+        this.resetTurnText();
         this.syncTurnState("autonomous turn terminal");
       }
     }
@@ -4846,7 +4853,7 @@ class ClaudeAgentSession implements AgentSession {
     this.notificationTurnId = null;
     this.activeForegroundQuery = this.query;
     this.activeForegroundInput = this.input;
-    this.activeTurnHasAssistantText = false;
+    this.resetTurnText();
     this.contextUsage.beginTurn();
     this.notifySubscribers({ type: "turn_started", provider: "claude" });
     this.syncTurnState("autonomous turn started");
@@ -4860,7 +4867,7 @@ class ClaudeAgentSession implements AgentSession {
     this.autonomousTurn = null;
     this.activeForegroundQuery = null;
     this.activeForegroundInput = null;
-    this.activeTurnHasAssistantText = false;
+    this.resetTurnText();
     this.compactionMarkerOpen = false;
     this.syncTurnState("autonomous turn completed");
   }
@@ -5235,6 +5242,16 @@ class ClaudeAgentSession implements AgentSession {
           );
 
     if (!readClaudeParentToolUseId(message)) {
+      if (message.type === "assistant") {
+        // The SDK snapshot holds the whole block even when the timeline emitted it in chunks.
+        const last = message.message.content.at(-1);
+        this.finalModelText =
+          !message.error && message.message.model !== "<synthetic>" && last?.type === "text"
+            ? last.text.trim()
+            : null;
+      } else if (message.type === "user") {
+        this.finalModelText = null;
+      }
       if (message.type === "assistant" && message.error) {
         this.withheldErrorReply.push(...assistantTimelineEvents.map((event) => event.item));
         return messageEvents;
@@ -5900,15 +5917,28 @@ class ClaudeAgentSession implements AgentSession {
     }
   }
 
+  private isApiErrorResult(
+    message: Extract<SDKMessage, { type: "result"; subtype: "success" }>,
+  ): boolean {
+    // Claude Code uses success + is_error for API failures. On 2.1.346 we also saw
+    // completed answers reported as errors. Trust only an exact echo of the final
+    // model block with a normal stop and no API error status.
+    if (!message.is_error) return false;
+    return (
+      message.stop_reason !== "end_turn" ||
+      message.api_error_status != null ||
+      !this.finalModelText ||
+      message.result?.trim() !== this.finalModelText
+    );
+  }
+
   private appendTurnOutcomeEvents(
     message: Extract<SDKMessage, { type: "result" }>,
     turnMetrics: AgentMetric[],
     events: AgentStreamEvent[],
   ): void {
     const usage = this.convertUsage(message);
-    // Claude Code reports a turn that stopped on an API error (a usage limit, an overloaded or
-    // rejected request) as `success` with `is_error`, carrying the error text in `result`.
-    if (message.subtype === "success" && message.is_error) {
+    if (message.subtype === "success" && this.isApiErrorResult(message)) {
       const withheld = this.withheldErrorReply;
       this.withheldErrorReply = [];
       const resultText = typeof message.result === "string" ? message.result.trim() : "";
