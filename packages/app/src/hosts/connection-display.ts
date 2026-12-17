@@ -4,7 +4,7 @@ import type { HostConnection, HostProfile } from "@/types/host-connection";
 /** Compact surfaces (host picker, list rows, badges) name every local route "Local". */
 export type HostConnectionKind = "local" | "relay" | "tailscale" | "ssh" | "direct" | "routed";
 
-/** The detail surface tells the three local transports apart. */
+/** The detail surface distinguishes local transports. */
 export type HostConnectionDetailKind =
   | HostConnectionKind
   | "localSocket"
@@ -136,6 +136,7 @@ type Route =
   | { type: "directSocket"; path: string }
   | { type: "directPipe"; path: string }
   | { type: "directTcp"; endpoint: string }
+  | { type: "directTcpBridge"; endpoint: string }
   | { type: "relay"; endpoint: string }
   | { type: "remoteSsh"; endpoint: string }
   | { type: "routed"; originServerId: string };
@@ -146,7 +147,8 @@ function routeOfHostConnection(connection: HostConnection): Route {
     case "directPipe":
       return { type: connection.type, path: connection.path };
     case "directTcp":
-      return { type: "directTcp", endpoint: connection.endpoint };
+    case "directTcpBridge":
+      return { type: connection.type, endpoint: connection.endpoint };
     case "relay":
       return { type: "relay", endpoint: connection.relayEndpoint };
     case "remoteSsh":
@@ -164,6 +166,7 @@ function routeOfActiveConnection(connection: ActiveConnection): Route {
     case "routed":
       return { type: "routed", originServerId: connection.endpoint };
     case "directTcp":
+    case "directTcpBridge":
     case "relay":
     case "remoteSsh":
       return { type: connection.type, endpoint: connection.endpoint };
@@ -184,6 +187,11 @@ function describeRoute(route: Route, options: DescribeConnectionOptions): HostCo
       };
     case "directTcp":
       return describeTcp(route.endpoint, options.isLocalHost === true);
+    case "directTcpBridge":
+      return {
+        compact: { kind: "local" },
+        detail: { kind: "local", endpoint: formatConnectionEndpoint(route.endpoint) },
+      };
     case "relay":
       return sameDisplay("relay", formatConnectionEndpoint(route.endpoint));
     case "remoteSsh":

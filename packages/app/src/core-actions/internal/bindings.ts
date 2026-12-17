@@ -6,6 +6,19 @@ import type { KeybindingInput } from "@/keyboard";
  * user's stored overrides, so an id never changes once shipped.
  */
 export const CORE_BINDINGS: readonly KeybindingInput[] = [
+  // Browser and OS history conventions collide with workspace and window shortcuts.
+  {
+    id: "navigation-history-back",
+    actionId: "paseo/navigation.history.back",
+    combo: "",
+    when: { commandCenter: false },
+  },
+  {
+    id: "navigation-history-forward",
+    actionId: "paseo/navigation.history.forward",
+    combo: "",
+    when: { commandCenter: false },
+  },
   // --- Open project ---
   // Open project moved from Cmd+Shift+O to Cmd+O. The binding ids intentionally
   // keep their original "cmd-shift-o" / "ctrl-shift-o" names: user shortcut
@@ -35,6 +48,19 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     actionId: "paseo/workspace.new",
     combo: "Ctrl+N",
     when: { mac: false, commandCenter: false, terminal: false },
+  },
+  // --- Cycle sidebar grouping ---
+  {
+    id: "sidebar-grouping-cycle-cmd-semicolon-mac",
+    actionId: "paseo/sidebar.grouping.cycle",
+    combo: "Cmd+;",
+    when: { mac: true, commandCenter: false, editable: false, terminal: false },
+  },
+  {
+    id: "sidebar-grouping-cycle-ctrl-semicolon-non-mac",
+    actionId: "paseo/sidebar.grouping.cycle",
+    combo: "Ctrl+;",
+    when: { mac: false, commandCenter: false, editable: false, terminal: false },
   },
   // --- Search files (switch project on the New Workspace screen) ---
   {

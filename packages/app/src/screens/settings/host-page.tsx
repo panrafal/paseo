@@ -8,6 +8,7 @@ import Plus from "lucide-react-native/icons/plus";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import SquareTerminal from "lucide-react-native/icons/square-terminal";
 import Trash2 from "lucide-react-native/icons/trash";
+import { formatHostConnectionError } from "@/runtime/relay-auth";
 import type { TFunction } from "i18next";
 import { useIsFocused } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -231,6 +232,7 @@ function HostStatusBadges({ serverId }: { serverId: string }) {
 }
 
 export function HostConnectionError({ serverId }: { serverId: string }) {
+  const { t } = useTranslation();
   const isFocused = useIsFocused();
   useActiveRefusalHost(serverId, isFocused);
   const snapshot = useHostRuntimeSnapshot(serverId);
@@ -257,7 +259,7 @@ export function HostConnectionError({ serverId }: { serverId: string }) {
       <InlineAlert
         size="sm"
         variant="error"
-        title={connectionError}
+        title={formatHostConnectionError(connectionError, t)}
         testID="host-connection-error"
       />
     </View>

@@ -19,6 +19,7 @@ import { formatConnectionStatus } from "@/utils/daemons";
 import { useNativeSplashHold } from "@/native-splash";
 import { useSwitchDestination, useSwitchDestinationReport } from "@/mobile-panels/switch-cover";
 import { useSettingsCoversWorkspace } from "@/navigation/settings-presentation/covers-workspace";
+import { formatHostConnectionError } from "@/runtime/relay-auth";
 import { useEnterToUnarchive } from "@/screens/workspace/use-enter-to-unarchive";
 import type {
   WorkspaceLoadingSource,
@@ -283,11 +284,13 @@ function WorkspaceUnreachable({
           <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
             <TooltipTrigger asChild>
               <Text style={styles.error} numberOfLines={3}>
-                {state.lastError}
+                {formatHostConnectionError(state.lastError, t)}
               </Text>
             </TooltipTrigger>
             <TooltipContent side="top" align="center" offset={8}>
-              <Text style={styles.errorTooltip}>{state.lastError}</Text>
+              <Text style={styles.errorTooltip}>
+                {formatHostConnectionError(state.lastError, t)}
+              </Text>
             </TooltipContent>
           </Tooltip>
         ) : null}

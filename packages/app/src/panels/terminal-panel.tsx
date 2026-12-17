@@ -18,6 +18,7 @@ import { showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectory, useWorkspaceFields } from "@/stores/session-store-hooks";
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 
 // The pane pulls in xterm, so it loads the first time a terminal tab renders instead of
 // shipping in the entry bundle.
@@ -77,7 +78,7 @@ function useTerminalPanelDescriptor(
 }
 
 function TerminalPanel() {
-  const { workspace, target, openFileInWorkspace } = usePaneContext();
+  const { workspace, target, openFileInWorkspace, openUrlInBrowserTab } = usePaneContext();
   const { serverId, workspaceId } = workspace;
   const { isWorkspaceFocused, isPaneFocused } = usePaneFocus();
   const workspaceFields = useWorkspaceFields(serverId, workspaceId, (w) => ({
@@ -85,15 +86,16 @@ function TerminalPanel() {
   }));
   const workspaceDirectory = workspaceFields?.workspaceDirectory || null;
   const isCompact = useIsCompactFormFactor();
+  const showFileExplorer = getWorkspaceSurfaceConfig().showFileExplorer;
   const handleOpenFileExplorer = useCallback(() => {
-    if (!workspaceDirectory) {
+    if (!showFileExplorer || !workspaceDirectory) {
       return;
     }
     showExplorerSidebar({
       isCompact,
       workspaceKey: workspace.key,
     });
-  }, [isCompact, workspace.key, workspaceDirectory]);
+  }, [isCompact, workspace.key, showFileExplorer, workspaceDirectory]);
   const handleOpenBrowserUrl = useCallback(
     (url: string) => openUrlInWorkspaceBrowser({ serverId, workspaceId, url }),
     [serverId, workspaceId],
@@ -118,6 +120,7 @@ function TerminalPanel() {
       onOpenFileExplorer={handleOpenFileExplorer}
       onOpenWorkspaceFile={openFileInWorkspace}
       onOpenBrowserUrl={handleOpenBrowserUrl}
+      onOpenUrlInBrowserTab={openUrlInBrowserTab}
     />
   );
 }

@@ -9,6 +9,7 @@ import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
 import { openExplorerSidebarView } from "@/workspace-tabs/explorer-sidebar";
 import type { WorkspaceRef } from "@/workspace/ref";
 import {
+  LOCAL_DESKTOP_OPEN_EXECUTION,
   hasDesktopDefaultAppBridge,
   openDesktopTarget,
   openInDesktopDefaultApp,
@@ -61,7 +62,10 @@ export function useWorkspaceFileActions(input: WorkspaceFileActionsInput): Works
   const isCompact = useIsCompactFormFactor();
   const root = workspaceRoot.trim();
   const isLocalDaemon = useIsLocalDaemon(serverId);
-  const { targets } = useDesktopOpenTargets({ isLocalExecution: isLocalDaemon });
+  const { targets } = useDesktopOpenTargets({
+    execution: isLocalDaemon ? LOCAL_DESKTOP_OPEN_EXECUTION : null,
+    workspacePath: root,
+  });
   const fileManager = targets.find((target) => target.kind === "file-manager");
   const canOpenInDefaultApp = isLocalDaemon && hasDesktopDefaultAppBridge();
   const downloadFile = useFileDownload({
