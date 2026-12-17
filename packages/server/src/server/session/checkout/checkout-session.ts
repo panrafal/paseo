@@ -81,6 +81,9 @@ export interface CheckoutSessionHost {
     cwd: string,
     branch: string,
   ): Promise<{ previousBranch: string | null; currentBranch: string | null }>;
+  isWorkspaceObserved(cwd: string): boolean;
+  noteWorkspaceDemand(cwd: string, options?: { ensureObserved?: boolean }): Promise<void> | void;
+  retainWorkspaceDemand(key: string, cwd: string): () => void;
 }
 
 type CurrentWorkspacePullRequest = NonNullable<
@@ -264,7 +267,14 @@ export class CheckoutSession {
     const resolvedCwd = expandTilde(cwd);
 
     try {
-      const snapshot = await this.workspaceGitService.getGitSnapshot(resolvedCwd);
+      const wasLiveObserved = this.host.isWorkspaceObserved(resolvedCwd);
+      await this.host.noteWorkspaceDemand(resolvedCwd, { ensureObserved: !wasLiveObserved });
+      const snapshot = wasLiveObserved
+        ? await this.workspaceGitService.getGitSnapshot(resolvedCwd)
+        : await this.workspaceGitService.getGitSnapshot(resolvedCwd, {
+            force: true,
+            reason: "checkout-status-catchup",
+          });
       this.host.emit({
         type: "checkout_status_response",
         payload: buildCheckoutStatusPayloadFromSnapshot({
@@ -486,11 +496,14 @@ export class CheckoutSession {
     msg: SubscribeCheckoutDiffRequest,
     ownership: SessionDelivery,
   ): Promise<void> {
+    const resolvedCwd = expandTilde(msg.cwd);
     let bootstrap: Promise<CheckoutDiffSubscription> | undefined;
+    let releaseDemand: (() => void) | undefined;
     const owner = ownership.begin(
       "diffs",
       msg.subscriptionId,
       async () => {
+        releaseDemand?.();
         await bootstrap?.then(
           (subscription) => subscription.unsubscribe(),
           () => undefined,
@@ -498,6 +511,9 @@ export class CheckoutSession {
       },
       `diff:${msg.subscriptionId}`,
     );
+    if (!owner.signal.aborted) {
+      releaseDemand = this.host.retainWorkspaceDemand(`checkout-diff:${owner.id}`, resolvedCwd);
+    }
     let ready = false;
     let pending: CheckoutDiffSnapshotPayload | null = null;
     const emitSnapshot = (snapshot: CheckoutDiffSnapshotPayload) =>
@@ -507,7 +523,7 @@ export class CheckoutSession {
       });
     try {
       bootstrap = this.checkoutDiffManager.subscribe(
-        { cwd: expandTilde(msg.cwd), compare: msg.compare, signal: owner.signal },
+        { cwd: resolvedCwd, compare: msg.compare, signal: owner.signal },
         (snapshot) => {
           if (owner.signal.aborted) return;
           if (ready) emitSnapshot(snapshot);
@@ -547,6 +563,7 @@ export class CheckoutSession {
     const resolvedCwd = expandTilde(cwd);
 
     try {
+      await this.host.noteWorkspaceDemand(resolvedCwd);
       (await this.resolveForgeService(resolvedCwd))?.service.invalidate({ cwd: resolvedCwd });
       await this.workspaceGitService.getSnapshot(resolvedCwd, {
         force: true,
@@ -1252,6 +1269,7 @@ export class CheckoutSession {
     const { cwd, requestId } = msg;
 
     try {
+      await this.host.noteWorkspaceDemand(expandTilde(cwd));
       const snapshot = await this.workspaceGitService.getSnapshot(cwd, { includeForge: true });
       this.host.emit({
         type: "checkout_pr_status_response",

@@ -176,6 +176,7 @@ export function buildWorkspaceTabSnapshot(input: {
   agentVisibility: WorkspaceAgentVisibility;
   agentsHydrated: boolean;
   terminalsHydrated: boolean;
+  terminalsSettled?: boolean;
   knownTerminalIds: Iterable<string>;
   standaloneTerminalIds: Iterable<string>;
   hasActivePendingTerminalCreate: boolean;
@@ -184,6 +185,7 @@ export function buildWorkspaceTabSnapshot(input: {
   return {
     agentsHydrated: input.agentsHydrated,
     terminalsHydrated: input.terminalsHydrated,
+    ...(input.terminalsSettled !== undefined ? { terminalsSettled: input.terminalsSettled } : {}),
     activeAgentIds: input.agentVisibility.activeAgentIds,
     autoOpenAgentIds: input.agentVisibility.autoOpenAgentIds,
     foreignAgentIds: input.agentVisibility.foreignAgentIds,

@@ -1485,6 +1485,9 @@ export const zhCN: TranslationResources = {
     plugins: {
       title: "插件",
     },
+    workspaces: {
+      title: "工作区",
+    },
     host: {
       noHost: "没有 Host",
       switchTitle: "切换 Host",
@@ -3465,9 +3468,13 @@ export const zhCN: TranslationResources = {
         relay: "Relay",
         local: "本地",
         remoteSsh: "远程 SSH",
+        routedVia: "经由 {{origin}}",
       },
       connectionKinds: {
         local: "本地",
+        localSocket: "本地套接字",
+        localPipe: "本地管道",
+        localhost: "本地主机",
         relay: "中继",
         tailscale: "Tailscale",
         ssh: "SSH",

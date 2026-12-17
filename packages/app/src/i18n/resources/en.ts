@@ -1507,6 +1507,9 @@ export const en = {
     plugins: {
       title: "Plugins",
     },
+    workspaces: {
+      title: "Workspaces",
+    },
     host: {
       noHost: "No host",
       switchTitle: "Switch host",
@@ -3669,9 +3672,13 @@ export const en = {
         relay: "Relay",
         local: "Local",
         remoteSsh: "Remote SSH",
+        routedVia: "Via {{origin}}",
       },
       connectionKinds: {
         local: "Local",
+        localSocket: "Local socket",
+        localPipe: "Local pipe",
+        localhost: "Localhost",
         relay: "Relay",
         tailscale: "Tailscale",
         ssh: "SSH",

@@ -1523,6 +1523,9 @@ export const ptBR: TranslationResources = {
     plugins: {
       title: "Plugins",
     },
+    workspaces: {
+      title: "Espaços de trabalho",
+    },
     host: {
       noHost: "Nenhum host",
       switchTitle: "Trocar host",
@@ -3562,9 +3565,13 @@ export const ptBR: TranslationResources = {
         relay: "Relay",
         local: "Local",
         remoteSsh: "SSH remoto",
+        routedVia: "Via {{origin}}",
       },
       connectionKinds: {
         local: "Local",
+        localSocket: "Socket local",
+        localPipe: "Pipe local",
+        localhost: "Localhost",
         relay: "Relay",
         tailscale: "Tailscale",
         ssh: "SSH",

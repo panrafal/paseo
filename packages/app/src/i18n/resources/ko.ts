@@ -1504,6 +1504,9 @@ export const ko: TranslationResources = {
     plugins: {
       title: "플러그인",
     },
+    workspaces: {
+      title: "워크스페이스",
+    },
     host: {
       noHost: "호스트 없음",
       switchTitle: "호스트 전환",
@@ -3588,9 +3591,13 @@ export const ko: TranslationResources = {
         relay: "릴레이",
         local: "로컬",
         remoteSsh: "원격 SSH",
+        routedVia: "{{origin}} 경유",
       },
       connectionKinds: {
         local: "로컬",
+        localSocket: "로컬 소켓",
+        localPipe: "로컬 파이프",
+        localhost: "로컬호스트",
         relay: "릴레이",
         tailscale: "Tailscale",
         ssh: "SSH",

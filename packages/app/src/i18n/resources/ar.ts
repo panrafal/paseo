@@ -1508,6 +1508,9 @@ export const ar: TranslationResources = {
     plugins: {
       title: "الإضافات",
     },
+    workspaces: {
+      title: "مساحات العمل",
+    },
     host: {
       noHost: "لا مضيف",
       switchTitle: "تبديل المضيف",
@@ -3567,9 +3570,13 @@ export const ar: TranslationResources = {
         relay: "تتابع",
         local: "محلي",
         remoteSsh: "SSH عن بُعد",
+        routedVia: "عبر {{origin}}",
       },
       connectionKinds: {
         local: "محلي",
+        localSocket: "مقبس محلي",
+        localPipe: "أنبوب محلي",
+        localhost: "المضيف المحلي",
         relay: "تتابع",
         tailscale: "Tailscale",
         ssh: "SSH",

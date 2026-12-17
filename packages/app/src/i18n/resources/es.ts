@@ -1532,6 +1532,9 @@ export const es: TranslationResources = {
     plugins: {
       title: "Plugins",
     },
+    workspaces: {
+      title: "Espacios de trabajo",
+    },
     host: {
       noHost: "Sin anfitrión",
       switchTitle: "Cambiar de anfitrión",
@@ -3581,9 +3584,13 @@ export const es: TranslationResources = {
         relay: "Relé",
         local: "Local",
         remoteSsh: "SSH remoto",
+        routedVia: "Vía {{origin}}",
       },
       connectionKinds: {
         local: "Local",
+        localSocket: "Socket local",
+        localPipe: "Canalización local",
+        localhost: "Localhost",
         relay: "Relé",
         tailscale: "Tailscale",
         ssh: "SSH",

@@ -709,6 +709,8 @@ export interface ConfigOptionSelector {
   description?: string;
   isDefault?: boolean;
   metadata?: AgentMetadata;
+  /** The agent's own `_meta` on this option, as sent on the wire. */
+  agentMeta?: Record<string, unknown>;
 }
 
 export interface ACPConfigFeatureOption {
@@ -728,6 +730,7 @@ interface SelectConfigChoice {
   name: string;
   description?: string | null;
   group?: string;
+  _meta?: Record<string, unknown> | null;
 }
 type AvailableACPModel = NonNullable<SessionModelState["availableModels"]>[number];
 
@@ -895,7 +898,7 @@ export function deriveModelDefinitionsFromACP(
   const modelOptions = deriveSelectorOptions(configOptions, "model");
   return modelOptions.map((option) => {
     const thinking = deriveACPModelThinking({
-      metadata: option.metadata,
+      metadata: option.agentMeta,
       isDefault: option.isDefault === true,
       sessionThinking,
     });
@@ -920,21 +923,26 @@ const NO_THINKING: ACPModelThinking = {
 };
 
 // Some ACP agents describe each model's reasoning levels in the model's `_meta`.
+const ACPReasoningEffortSchema = z.object({
+  id: z.string().min(1),
+  value: z.string().min(1).optional(),
+  label: z.string(),
+  description: z.string().nullish(),
+  default: z.boolean().optional(),
+});
+type ACPReasoningEffort = z.infer<typeof ACPReasoningEffortSchema>;
+
 const ACPModelReasoningSchema = z.object({
   supportsReasoningEffort: z.boolean().optional(),
   reasoningEffort: z.string().min(1).nullish(),
-  reasoningEfforts: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        value: z.string().min(1).optional(),
-        label: z.string(),
-        description: z.string().nullish(),
-        default: z.boolean().optional(),
-      }),
-    )
-    .optional(),
+  reasoningEfforts: z.array(ACPReasoningEffortSchema).optional(),
+  // Mistral Vibe lists a model's level ids as plain strings.
+  thinking_levels: z.array(z.string().min(1)).optional(),
 });
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
 function deriveSessionThinking(
   configOptions: SessionConfigOption[] | null | undefined,
@@ -961,7 +969,10 @@ function deriveACPModelThinking(input: {
   if (!parsed.success) {
     return sessionThinking;
   }
-  const { supportsReasoningEffort, reasoningEffort, reasoningEfforts } = parsed.data;
+  const { supportsReasoningEffort, reasoningEffort, thinking_levels } = parsed.data;
+  const reasoningEfforts: ACPReasoningEffort[] | undefined =
+    parsed.data.reasoningEfforts ??
+    thinking_levels?.map((level) => ({ id: level, label: capitalize(level) }));
   if (supportsReasoningEffort === false || reasoningEfforts?.length === 0) {
     return NO_THINKING;
   }
@@ -978,6 +989,9 @@ function deriveACPModelThinking(input: {
     isDefault ? sessionThinking.defaultThinkingOptionId : undefined,
     reasoningEffort,
     markedDefault ? (markedDefault.value ?? markedDefault.id) : undefined,
+    // Vibe lists only level ids, so a model without a default keeps the level the agent is
+    // currently on, when it offers that level.
+    parsed.data.reasoningEfforts ? undefined : sessionThinking.defaultThinkingOptionId,
   ];
   const defaultThinkingOptionId =
     defaultCandidates.find((id) => id && ids.includes(id)) ?? undefined;
@@ -1227,7 +1241,7 @@ export class ACPAgentClient implements AgentClient {
     overrides?: Partial<AgentSessionConfig>,
     launchContext?: AgentLaunchContext,
     options?: AgentResumeSessionOptions,
-  ): Promise<AgentSession> {
+  ): Promise<ACPAgentSession> {
     if (handle.provider !== this.provider) {
       throw new Error(`Cannot resume ${handle.provider} handle with ${this.provider} provider`);
     }
@@ -1590,12 +1604,21 @@ export class ACPAgentClient implements AgentClient {
   }
 
   async importSession(input: ImportProviderSessionInput, context: ImportProviderSessionContext) {
-    return importSessionFromPersistence({
+    let readNativeTitle = (): string | null => null;
+    const imported = await importSessionFromPersistence({
       provider: this.provider,
       request: input,
       context,
-      resumeSession: this.resumeSession.bind(this),
+      resumeSession: async (handle, overrides, launchContext, options) => {
+        const session = await this.resumeSession(handle, overrides, launchContext, options);
+        readNativeTitle = () => session.nativeTitle;
+        return session;
+      },
     });
+    const importedTitle = imported.config.title ?? readNativeTitle();
+    return importedTitle
+      ? { ...imported, config: { ...imported.config, title: importedTitle } }
+      : imported;
   }
 
   async getCatalogCacheKey(_options: FetchCatalogOptions): Promise<string> {
@@ -2209,10 +2232,14 @@ export class ACPAgentSession implements AgentSession, ACPClient {
     this.currentMode = config.modeId ?? null;
     this.currentModel = config.model ?? null;
     this.thinkingOptionId = config.thinkingOptionId ?? null;
-    this.currentTitle = config.title ?? null;
+    this.currentTitle = config.title?.trim() || null;
     this.waitForInitialCommands = options.waitForInitialCommands ?? false;
     this.initialCommandsWaitTimeoutMs = options.initialCommandsWaitTimeoutMs ?? 1500;
     this.extensionCommandsParser = options.extensionCommandsParser;
+  }
+
+  get nativeTitle(): string | null {
+    return this.currentTitle;
   }
 
   get capabilities(): AgentCapabilityFlags {
@@ -4118,7 +4145,8 @@ export class ACPAgentSession implements AgentSession, ACPClient {
 
   private handleSessionInfoUpdate(update: SessionInfoUpdate): void {
     if ("title" in update) {
-      this.currentTitle = update.title ?? null;
+      this.currentTitle =
+        typeof update.title === "string" && update.title.trim() ? update.title.trim() : null;
     }
     if ("updatedAt" in update) {
       this.lastActivityAt = update.updatedAt ?? null;
@@ -4467,6 +4495,7 @@ export function deriveSelectorOptions(
     description: value.description ?? undefined,
     isDefault: value.value === option.currentValue,
     metadata: value.group ? { group: value.group } : undefined,
+    agentMeta: value._meta ?? undefined,
   }));
 }
 
