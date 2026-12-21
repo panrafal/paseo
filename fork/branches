@@ -37,21 +37,17 @@ origin/workspace-commit-push
 origin/reverse-subagents-list
 origin/keep-screen-on-voice-mode
 
-origin/feat/plugin-session-open-labels
 origin/add-osc8-cmd-modifier
-origin/fix/timeline-fetch-missing-cwd
 
-origin/stored-agent-busy-status
-origin/fix/acp-child-process-leak
 origin/isolate-test-home-skills
 origin/feat/notify-cli
 
 # Last on rebuild, so it wins conflicts with the rest of the stack.
-origin/vscode
 origin/feat/plugin-sidebar-view-surface
 origin/fix/codex-app-server-cwd
 origin/fix/codex-observed-mode-not-override
 origin/fix/claude-completed-reply
+origin/vscode
 
 
 ### Disabled for now
@@ -63,9 +59,13 @@ origin/fix/claude-completed-reply
 # origin/fix/cursor-agent-mcp
 # origin/workspace/reorder-labels-branch-width
 # origin/feat/add-kilo-usage-skills
+# origin/fix/acp-child-process-leak
 
 ### Fixed in upstream and potentially not needed anymore
 # origin/fix-duplicate-chat-creation
 # origin/feature/agent-task-display
 # origin/usage-shortcuts
 # origin/plan-relay-shortlived-tokens
+# origin/feat/plugin-session-open-labels
+# origin/fix/timeline-fetch-missing-cwd
+# origin/stored-agent-busy-status
