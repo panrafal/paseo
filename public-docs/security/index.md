@@ -48,6 +48,22 @@ The daemon validates the `Host` header on every HTTP request and every WebSocket
 
 Requests with unrecognized `Host` headers receive HTTP `403` (`403 Host not allowed`) and WebSocket upgrade rejections with status `403`.
 
+Host patterns match any port by default. Append a port to require it, as in `example.com:6767`, or use a trailing colon to explicitly match any port. A port restriction applies only to its entry. Default hosts remain allowed on every port. Use brackets around IPv6 literals. Host patterns take no scheme.
+
+## Browser origins {#browser-origins}
+
+For a browser UI served from a different origin, add its origin to `daemon.cors.allowedOrigins` or set the comma-separated `PASEO_CORS_ORIGINS` in a foreground deployment. The HTTP CORS middleware and WebSocket upgrade use the same allowlist. Same-origin requests need no entry.
+
+Entries use the `hostnames` syntax with an optional scheme. Without a port, an entry matches only an origin that has no explicit port:
+
+- `https://app.example.com`: that origin exactly
+- `.example.com`: `example.com` and any subdomain, on any scheme, without an explicit port
+- `.example.com:`: the same on any port
+- `https://.example.com:8443`: HTTPS subdomains on port 8443
+- `*`: any origin (not recommended)
+
+Prefer entries with a scheme. Without one, `.example.com` also admits plain `http://` pages on those hosts. Browsers send `Origin: null` for sandboxed frames and local files, so an entry of `null` admits all of them.
+
 ## Linux desktop sandbox
 
 On Linux, the desktop wrapper script (`launcher.sh`) checks Chromium sandbox availability at every launch in this order:
