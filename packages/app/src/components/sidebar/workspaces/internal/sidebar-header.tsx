@@ -1,7 +1,17 @@
+import type { LucideIcon } from "lucide-react-native";
+import CircleDashed from "lucide-react-native/icons/circle-dashed";
+import Folder from "lucide-react-native/icons/folder";
+import List from "lucide-react-native/icons/list";
+import Search from "lucide-react-native/icons/search";
+import { SidebarPresetsMenu } from "@/components/sidebar/presets/menu";
+import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { useShortcutKeys } from "@/keyboard";
+import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
+import { nextSidebarGroupMode, useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { memo, useCallback, useMemo, useState, type Ref } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Text, View, type PointerEvent } from "react-native";
+import { Text, View, type PointerEvent, type LayoutChangeEvent } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
@@ -116,6 +126,90 @@ function DisplayMenuAction() {
 // One element for every render, so SidebarSectionHeader's `actions` prop keeps its identity.
 const displayMenuAction = <DisplayMenuAction />;
 
+interface WorkspacesSectionIconActionProps {
+  icon: LucideIcon;
+  label: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  testID: string;
+  iconTestID?: string;
+  shortcutKeys?: ReturnType<typeof useShortcutKeys>;
+}
+
+function WorkspacesSectionIconAction({
+  icon: Icon,
+  label,
+  accessibilityLabel = label,
+  onPress,
+  testID,
+  iconTestID,
+  shortcutKeys,
+}: WorkspacesSectionIconActionProps) {
+  const ThemedIcon = useMemo(() => withUnistyles(Icon), [Icon]);
+  const tooltip = useMemo(() => <Text style={styles.tooltipText}>{label}</Text>, [label]);
+  return (
+    <ToolbarButton
+      label={accessibilityLabel}
+      tooltip={tooltip}
+      shortcut={shortcutKeys}
+      onPress={onPress}
+      testID={testID}
+    >
+      <ThemedIcon size={14} uniProps={foregroundMutedColorMapping} testID={iconTestID} />
+    </ToolbarButton>
+  );
+}
+
+function SidebarSearchAction({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const shortcutKeys = useShortcutKeys("paseo/command-center.toggle");
+  const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
+  const handlePress = useCallback(() => {
+    onBeforeNavigate?.();
+    setCommandCenterOpen(true);
+  }, [onBeforeNavigate, setCommandCenterOpen]);
+  return (
+    <WorkspacesSectionIconAction
+      icon={Search}
+      label={t("sidebar.sections.search")}
+      onPress={handlePress}
+      testID="sidebar-command-center-search"
+      shortcutKeys={shortcutKeys}
+    />
+  );
+}
+
+const GROUPING_ICONS = { project: Folder, status: CircleDashed, none: List };
+
+function SidebarGroupingToggle() {
+  const { t } = useTranslation();
+  const shortcutKeys = useShortcutKeys("paseo/sidebar.grouping.cycle");
+  const groupMode = useSidebarViewStore((state) => state.groupMode);
+  const setGroupMode = useSidebarViewStore((state) => state.setGroupMode);
+  const targetMode = nextSidebarGroupMode(groupMode);
+  const currentModeLabel = t(`sidebar.display.grouping.${groupMode}`);
+  const label = t("sidebar.display.grouping.currentLabel", {
+    current: currentModeLabel,
+  });
+  const accessibilityLabel = t("sidebar.display.grouping.toggleLabel", {
+    current: currentModeLabel,
+  });
+  const Icon = GROUPING_ICONS[groupMode];
+  const handlePress = useCallback(() => setGroupMode(targetMode), [setGroupMode, targetMode]);
+
+  return (
+    <WorkspacesSectionIconAction
+      icon={Icon}
+      label={label}
+      accessibilityLabel={accessibilityLabel}
+      onPress={handlePress}
+      testID="sidebar-grouping-toggle"
+      iconTestID={`sidebar-grouping-toggle-icon-${groupMode}`}
+      shortcutKeys={shortcutKeys}
+    />
+  );
+}
+
 function navigateToCreateTarget(
   target: CreateTarget,
   activeServerId: string | null,
@@ -165,7 +259,14 @@ export const SidebarHeader = memo(function SidebarHeader({
   dragHandleProps,
 }: SidebarHeaderProps) {
   if (header.level === "section") {
-    return <SectionLevelHeader header={header} peek={peek} onToggleFold={onToggleFold} />;
+    return (
+      <SectionLevelHeader
+        header={header}
+        peek={peek}
+        onToggleFold={onToggleFold}
+        onBeforeSearch={onBeforeCreateNavigate}
+      />
+    );
   }
   return (
     <GroupLevelHeader
@@ -184,17 +285,32 @@ function SectionLevelHeader({
   header,
   peek,
   onToggleFold,
+  onBeforeSearch,
 }: {
   header: Header;
   peek: boolean;
+  onBeforeSearch?: () => void;
   onToggleFold: (fold: Fold) => void;
 }) {
-  const isCompact = useIsCompactFormFactor();
   const handleToggle = useCallback(() => {
     onToggleFold(header.fold);
   }, [header.fold, onToggleFold]);
 
-  return (
+  const [showPresetLabel, setShowPresetLabel] = useState(false);
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    setShowPresetLabel(event.nativeEvent.layout.width >= 300);
+  }, []);
+  const actions = useMemo(
+    () =>
+      header.displayMenu ? (
+        <WorkspacesHeaderActions
+          onBeforeSearch={onBeforeSearch}
+          showPresetLabel={showPresetLabel}
+        />
+      ) : undefined,
+    [header.displayMenu, onBeforeSearch, showPresetLabel],
+  );
+  const section = (
     <SidebarSectionHeader
       title={header.title}
       collapsed={header.collapsed}
@@ -203,9 +319,38 @@ function SectionLevelHeader({
       showRule={header.showRule ?? true}
       peek={peek}
       chevron={header.chevron === "trailing" ? "trailing" : "afterTitle"}
-      actions={header.displayMenu && !isCompact ? displayMenuAction : undefined}
+      actions={actions}
       testID={header.testID}
     />
+  );
+  return header.displayMenu ? <View onLayout={handleLayout}>{section}</View> : section;
+}
+
+function WorkspacesHeaderActions({
+  onBeforeSearch,
+  showPresetLabel,
+}: {
+  onBeforeSearch?: () => void;
+  showPresetLabel: boolean;
+}) {
+  const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
+  return (
+    <>
+      <SidebarSearchAction onBeforeNavigate={isCompact ? onBeforeSearch : undefined} />
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <View>
+            <SidebarPresetsMenu showLabel={showPresetLabel} />
+          </View>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="center" offset={8}>
+          <Text style={styles.tooltipText}>{t("sidebar.presets.trigger")}</Text>
+        </TooltipContent>
+      </Tooltip>
+      <SidebarGroupingToggle />
+      {isCompact ? null : displayMenuAction}
+    </>
   );
 }
 

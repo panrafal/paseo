@@ -19,6 +19,10 @@ import {
   expectHostsSettingsOpen,
   manageHostsButton,
 } from "../support/helpers/hosts";
+import {
+  closeCommandCenter,
+  openCommandCenterFromSidebarHeader,
+} from "../support/helpers/command-center";
 import { openAgentRoute } from "../support/helpers/mock-agent";
 import { connectNewWorkspaceDaemonClient } from "../support/helpers/new-workspace";
 import {
@@ -48,6 +52,8 @@ import {
   expectWorkspaceContextMenuActions,
   expectWorkspaceContextMenuOwnsAttention,
   expectWorkspaceRowHoverCleared,
+  expectMobileAgentSidebarHidden,
+  openMobileAgentSidebar,
   openProjectContextMenu,
   openWorkspaceContextMenu,
   openWorkspaceSidebarKebab,
@@ -786,6 +792,20 @@ test.describe("Sidebar footer on a touch screen", () => {
 
 test.describe("Compact mobile sidebar sheets and help", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("sidebar header Search closes the compact sidebar before opening", async ({ page }) => {
+    const workspace = await seedWorkspace({ repoPrefix: "sidebar-mobile-search-" });
+    try {
+      await gotoAppShell(page);
+      await openMobileAgentSidebar(page);
+      await waitForSidebarHydration(page);
+      await openCommandCenterFromSidebarHeader(page);
+      await closeCommandCenter(page);
+      await expectMobileAgentSidebarHidden(page);
+    } finally {
+      await workspace.cleanup();
+    }
+  });
 
   test("display preferences, workspace kebabs, and Help open action sheets without desktop shortcuts", async ({
     page,
