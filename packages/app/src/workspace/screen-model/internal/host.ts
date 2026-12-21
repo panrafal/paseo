@@ -1,3 +1,4 @@
+import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import type { CreateTerminalResponse, TerminalProfile } from "@getpaseo/protocol/messages";
 import type { OpenInSidePanePreferences } from "@/hooks/use-settings";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
@@ -193,6 +194,7 @@ export interface WorkspaceHostPort {
   };
   /** Opens a target in the main area or beside it, according to the user's preference. */
   openTarget: {
+    openExternalFile?(location: WorkspaceFileLocation, directory: string | null): boolean;
     preferred(input: OpenPreferredWorkspaceTargetInput): string | null;
     beside(input: OpenWorkspaceTargetInput): string | null;
     /** Like `preferred`, reusing the destination pane's unmodified preview tab. */

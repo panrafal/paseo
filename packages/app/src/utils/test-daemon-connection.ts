@@ -131,6 +131,24 @@ function pickBestReason(reason: string | null, lastError: string | null): string
   return "Unable to connect";
 }
 
+// COMPAT(legacyPasswordTransportError): added in v0.20.0, remove after 2027-06-03.
+function isIncorrectPasswordFailure(input: {
+  config: DaemonClientConfig;
+  reason: string | null;
+  lastError: string | null;
+}): boolean {
+  if (!input.config.password) {
+    return false;
+  }
+  const details = [input.reason, input.lastError].filter(Boolean).join("\n").toLowerCase();
+  return (
+    details.includes("401") ||
+    details.includes("4001") ||
+    details.includes("unauthorized") ||
+    details.includes("code 1006")
+  );
+}
+
 function deriveAuthFailureReason(
   rejection: DaemonHelloRejection | null,
 ): DaemonAuthFailureReason | null {
@@ -201,7 +219,7 @@ interface BaseClientConfigInput {
 
 function buildBaseClientConfig(input: BaseClientConfigInput): Omit<DaemonClientConfig, "url"> {
   const { options, connection, desktopTransportFactory } = input;
-  const usesDesktopBridge = connection.type === "directSocket" || connection.type === "directPipe";
+  const usesDesktopBridge = usesDesktopTransport(connection);
   return {
     clientId: input.clientId,
     clientType: input.appIdentity.clientType,
@@ -211,7 +229,7 @@ function buildBaseClientConfig(input: BaseClientConfigInput): Omit<DaemonClientC
     webSocketFactory: createAppWebSocketFactory(),
     frameCodecs: createAppFrameCodecs(),
     reconnect: { enabled: false },
-    password: options.password,
+    ...(options.password !== undefined ? { password: options.password } : {}),
     ...(input.deviceKeyStore ? { deviceKeyStore: input.deviceKeyStore } : {}),
     ...(options.invite ? { invite: options.invite } : {}),
     ...(input.serverId ? { serverId: input.serverId } : {}),
@@ -222,6 +240,14 @@ function buildBaseClientConfig(input: BaseClientConfigInput): Omit<DaemonClientC
       ? { transportFactory: desktopTransportFactory }
       : {}),
   };
+}
+
+function usesDesktopTransport(connection: HostConnection): boolean {
+  return (
+    connection.type === "directSocket" ||
+    connection.type === "directPipe" ||
+    connection.type === "directTcpBridge"
+  );
 }
 
 export async function buildClientConfig(
@@ -270,6 +296,16 @@ export async function buildClientConfig(
       desktopTransportFactory,
       buildDesktopTransportUrl: deps.buildDesktopTransportUrl,
     });
+  }
+
+  if (connection.type === "directTcpBridge") {
+    return {
+      ...base,
+      url: deps.buildDesktopTransportUrl({
+        transportType: "tcp",
+        endpoint: connection.endpoint,
+      }),
+    };
   }
 
   if (connection.type === "directTcp") {
@@ -342,7 +378,9 @@ export function connectAndProbe(
           );
           const lastError = normalizeNonEmptyString(client.lastError);
           const legacyAuthFailure =
-            getDaemonAuthFailureReason(error) ?? client.authFailureReason ?? null;
+            getDaemonAuthFailureReason(error) ??
+            client.authFailureReason ??
+            (isIncorrectPasswordFailure({ config, reason, lastError }) ? "incorrect_password" : null);
           const helloRejection =
             getDaemonHelloRejection(error) ??
             client.helloRejection ??

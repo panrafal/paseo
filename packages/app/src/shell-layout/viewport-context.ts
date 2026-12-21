@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { Dimensions } from "react-native";
+import { getIsVscode } from "@/constants/platform";
 import type { ViewportSnapshot } from "./types";
 import {
   areViewportSnapshotsEqual,
@@ -58,7 +59,7 @@ export function readFallbackViewportSnapshot(): ViewportSnapshot {
 }
 
 function getFallbackIsCompact(): boolean {
-  return isCompactViewportWidth(readFallbackViewportSnapshot().width);
+  return isCompactViewportWidth(readFallbackViewportSnapshot().width, getIsVscode());
 }
 
 export function subscribeFallbackViewport(listener: () => void): () => void {

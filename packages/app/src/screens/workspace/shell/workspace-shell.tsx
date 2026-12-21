@@ -1,3 +1,4 @@
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 import { useMemo } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -49,16 +50,17 @@ export function WorkspaceShell({ screen, isFocused, onOpenMarkdownFile }: Worksp
   );
   const { gate, layoutTabs, hasPullRequest, isTerminalCreateActive } = screen;
   const { isGitCheckout } = screen.headerFields;
+  const { showFileExplorer, showGitChanges } = getWorkspaceSurfaceConfig();
   const showCreateBrowserTab = commands.create.isBrowserSupported();
   const launcher = useMemo<NewTabLauncher>(
     () => ({
-      showChanges: isGitCheckout,
+      showChanges: showGitChanges && isGitCheckout,
       showPullRequest: hasPullRequest,
       showBrowser: showCreateBrowserTab,
       terminalDisabled: isTerminalCreateActive,
       launch: commands.create.launch,
     }),
-    [commands, isTerminalCreateActive, hasPullRequest, isGitCheckout, showCreateBrowserTab],
+    [commands, isTerminalCreateActive, hasPullRequest, isGitCheckout, showCreateBrowserTab, showGitChanges],
   );
   const portalHostName = `${FLOATING_PANEL_PORTAL_HOST_PREFIX}:${workspace.key}`;
 
@@ -85,13 +87,13 @@ export function WorkspaceShell({ screen, isFocused, onOpenMarkdownFile }: Worksp
                   isFocused={isFocused}
                   explorerControls={explorerControls}
                 />
-                <WorkspaceExplorer
+                {showFileExplorer ? <WorkspaceExplorer
                   isFocused={isFocused}
                   isPaneFocused={gate.isPaneRouteFocused}
                   paneFocusSuspended={gate.paneFocusSuspended}
                   layoutTabs={layoutTabs}
                   headerAction={explorerControls.dockAction}
-                />
+                /> : null}
               </WorkspaceTabDragScope>
             </FloatingPanelPortalHostNameProvider>
             {/* A portal host registers its name when it mounts. */}

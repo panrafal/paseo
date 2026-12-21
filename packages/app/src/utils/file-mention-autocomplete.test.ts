@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findActiveFileMention } from "./file-mention-autocomplete";
+import {
+  appendFileMentionPaths,
+  applyFileMentionReplacement,
+  findActiveFileMention,
+  formatFileMentionTarget,
+  formatQuotedFileMentionPath,
+} from "./file-mention-autocomplete";
 
 describe("findActiveFileMention", () => {
   it("detects mentions at the start of input", () => {
@@ -121,5 +127,81 @@ describe("findActiveFileMention", () => {
       end: text.length,
       query: "file",
     });
+  });
+});
+
+describe("formatQuotedFileMentionPath", () => {
+  it("quotes workspace-relative paths using file mention escaping", () => {
+    expect(formatQuotedFileMentionPath('src/changed "file".ts')).toBe(
+      '"src/changed \\"file\\".ts"',
+    );
+  });
+});
+
+describe("formatFileMentionTarget", () => {
+  it("leaves a whole-file mention alone", () => {
+    expect(formatFileMentionTarget("src/a.ts")).toBe("src/a.ts");
+  });
+
+  it("appends a selection range the file-link parser reads back", () => {
+    expect(
+      formatFileMentionTarget("src/a.ts", {
+        startLine: 12,
+        startColumn: 5,
+        endLine: 20,
+        endColumn: 3,
+      }),
+    ).toBe("src/a.ts:12:5-20:3");
+  });
+});
+
+describe("applyFileMentionReplacement", () => {
+  it("replaces only the active @query segment with a quoted relative path", () => {
+    const text = "open @src/com next";
+    const next = applyFileMentionReplacement({
+      text,
+      mention: { start: 5, end: 13, query: "src/com" },
+      relativePath: "src/components/chat.tsx",
+    });
+    expect(next).toBe('open "src/components/chat.tsx" next');
+  });
+
+  it("escapes double quotes in replacement path", () => {
+    const text = "@foo";
+    const next = applyFileMentionReplacement({
+      text,
+      mention: { start: 0, end: 4, query: "foo" },
+      relativePath: 'src/"quoted".ts',
+    });
+    expect(next).toBe('"src/\\"quoted\\".ts"');
+  });
+});
+
+describe("appendFileMentionPaths", () => {
+  it("appends multiple quoted paths separated by spaces", () => {
+    expect(
+      appendFileMentionPaths({
+        text: "review",
+        relativePaths: ["packages/app/src/foo.tsx", "packages/app/src/bar.ts"],
+      }),
+    ).toBe('review @"packages/app/src/foo.tsx" @"packages/app/src/bar.ts"');
+  });
+
+  it("preserves existing trailing whitespace before appended paths", () => {
+    expect(
+      appendFileMentionPaths({
+        text: "review ",
+        relativePaths: ["packages/app/src/foo.tsx"],
+      }),
+    ).toBe('review @"packages/app/src/foo.tsx"');
+  });
+
+  it("uses the prompt token format and escapes quotes", () => {
+    expect(
+      appendFileMentionPaths({
+        text: "",
+        relativePaths: ['src/"quoted".ts'],
+      }),
+    ).toBe('@"src/\\"quoted\\".ts"');
   });
 });

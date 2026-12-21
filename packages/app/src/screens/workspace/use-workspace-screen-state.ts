@@ -41,13 +41,13 @@ export function useWorkspaceScreenState(isFocused: boolean) {
   const { commands, scripts, terminals: terminalQueue } = useWorkspaceScreenModel();
   const isCompact = useIsCompactFormFactor();
 
-  const layoutTabs = useWorkspaceLayoutTabs(workspaceKey);
-  const agentVisibility = useWorkspaceAgentVisibility(workspace);
-  const gate = useWorkspaceGate(workspace, isFocused, { layoutTabs, agentVisibility });
   const descriptor = useWorkspace(serverId, workspaceId);
+  const workspaceDirectory = getWorkspaceDirectory(descriptor);
+  const layoutTabs = useWorkspaceLayoutTabs(workspaceKey);
+  const agentVisibility = useWorkspaceAgentVisibility(workspace, workspaceDirectory);
+  const gate = useWorkspaceGate(workspace, isFocused, { layoutTabs, agentVisibility });
   const client = useHostRuntimeClient(serverId);
   const isConnected = useHostRuntimeIsConnected(serverId);
-  const workspaceDirectory = getWorkspaceDirectory(descriptor);
 
   const scriptOperations = useSyncExternalStore(scripts.subscribe, scripts.getSnapshot);
   const terminals = useWorkspaceTerminals({
