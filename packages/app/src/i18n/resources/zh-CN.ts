@@ -914,6 +914,7 @@ export const zhCN: TranslationResources = {
         agentArchived: "已归档智能体",
         agentsArchivedCount: "已归档 {{count}} 个智能体",
         undoArchive: "撤销",
+        failedToSaveClosePreference: "无法保存终端关闭偏好设置",
       },
       confirmations: {
         unsavedTitle: "未保存的更改",
@@ -926,6 +927,8 @@ export const zhCN: TranslationResources = {
         archive: "归档",
         closeTerminalTitle: "关闭终端？",
         closeTerminalMessage: "此终端中任何正在运行的进程都会立即停止。",
+        rememberChoice: "记住此选择",
+        closeAndDontAskAgain: "关闭并不再询问",
         archiveRunningAgentTitle: "归档正在运行的智能体？",
         archiveRunningAgentMessage: "此智能体仍在运行。归档会停止该智能体并关闭标签。",
         closeTabsLeftTitle: "关闭左侧标签？",
@@ -3327,6 +3330,10 @@ export const zhCN: TranslationResources = {
         label: "终端回滚",
         description: "内置终端缓冲区保留的行数",
         accessibilityLabel: "终端回滚行数",
+      },
+      confirmTerminalClose: {
+        label: "关闭终端前确认",
+        description: "关闭终端标签前先询问",
       },
       autoExpandReasoning: {
         label: "始终展开推理过程",
