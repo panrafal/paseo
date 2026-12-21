@@ -594,6 +594,30 @@ describe("toAgentPayload", () => {
     expect(toAgentPayload({ ...agent, sessionMetrics: [] })).not.toHaveProperty("sessionMetrics");
   });
 
+  it.each(["running", "initializing"] as const)(
+    "projects a stored-only %s agent as idle because no live process backs it",
+    (lastStatus) => {
+      const record = {
+        ...toStoredAgentRecord(createManagedAgent({ provider: "codex" })),
+        lastStatus,
+      };
+
+      expect(projectTestStoredAgent(record, { validProviders: ["codex"] }).status).toBe("idle");
+    },
+  );
+
+  it.each(["idle", "error", "closed"] as const)(
+    "keeps a stored-only %s status as persisted",
+    (lastStatus) => {
+      const record = {
+        ...toStoredAgentRecord(createManagedAgent({ provider: "codex" })),
+        lastStatus,
+      };
+
+      expect(projectTestStoredAgent(record, { validProviders: ["codex"] }).status).toBe(lastStatus);
+    },
+  );
+
   it("omits lastUsage when not available", () => {
     const agent = createManagedAgent({ lastUsage: undefined });
     const payload = toAgentPayload(agent);

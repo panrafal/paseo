@@ -4,6 +4,7 @@ import type {
   AgentSnapshotPayload,
   RecentProviderSessionDescriptorPayload,
 } from "../messages.js";
+import { settleStoredAgentStatus } from "./agent-archive.js";
 import type { SerializableAgentConfig, StoredAgentRecord } from "./agent-storage.js";
 import type {
   AgentCapabilityFlags,
@@ -474,7 +475,7 @@ function buildStoredAgentPayload(
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
     lastUserMessageAt: lastUserMessageAt ? lastUserMessageAt.toISOString() : null,
-    status: record.lastStatus,
+    status: settleStoredAgentStatus(record.lastStatus),
     lastSettledTurnId: record.lastSettledTurnId ?? null,
     ...visibleStoredActivity(record, resolved),
     capabilities: { ...resolved.capabilities },
