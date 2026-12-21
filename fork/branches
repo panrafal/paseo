@@ -44,7 +44,6 @@ origin/reverse-subagents-list
 origin/keep-screen-on-voice-mode
 origin/workspace/reorder-labels-branch-width
 origin/feat/add-kilo-usage-skills
-origin/plan-relay-shortlived-tokens
 
 # Disabled for now
 # origin/add-devin-usage-skills
@@ -53,6 +52,7 @@ origin/plan-relay-shortlived-tokens
 # origin/fix-duplicate-chat-creation
 # origin/feature/agent-task-display
 # origin/usage-shortcuts
+# origin/plan-relay-shortlived-tokens
 
 origin/feat/plugin-session-open-labels
 origin/add-osc8-cmd-modifier
