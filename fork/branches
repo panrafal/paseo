@@ -21,38 +21,21 @@
 origin/add-paseo-deeplink-hash-prompts
 origin/paseo-ls/add-labels-filter
 origin/feat/terminal-close-confirm
-origin/sidebar-grouping-toggle
 origin/allowedorigins-domain-patterns
 origin/history-navigation-shortcuts
 origin/host-selection-pill-color
 origin/video-file-preview
 
 # Others' PRs, copied from their GitHub forks so we can rebase and edit them.
-origin/fix/claude-native-tool-details
-origin/codex-banked-resets
 origin/feat/open-in-editor-remote-authority
-
-origin/fix/cursor-usage-official-display
 
 # Fork features not yet sent upstream.
 origin/assign-schedule-labels
 origin/add-profile-selector-schedules
 origin/fix/timeline-image-width
 origin/workspace-commit-push
-origin/fix/cursor-agent-mcp
 origin/reverse-subagents-list
 origin/keep-screen-on-voice-mode
-origin/workspace/reorder-labels-branch-width
-origin/feat/add-kilo-usage-skills
-
-# Disabled for now
-# origin/add-devin-usage-skills
-
-# Fixed in upstream and potentially not needed anymore
-# origin/fix-duplicate-chat-creation
-# origin/feature/agent-task-display
-# origin/usage-shortcuts
-# origin/plan-relay-shortlived-tokens
 
 origin/feat/plugin-session-open-labels
 origin/add-osc8-cmd-modifier
@@ -69,3 +52,20 @@ origin/feat/plugin-sidebar-view-surface
 origin/fix/codex-app-server-cwd
 origin/fix/codex-observed-mode-not-override
 origin/fix/claude-completed-reply
+
+
+### Disabled for now
+# origin/fix/claude-native-tool-details
+# origin/sidebar-grouping-toggle
+# origin/codex-banked-resets
+# origin/add-devin-usage-skills
+# origin/fix/cursor-usage-official-display
+# origin/fix/cursor-agent-mcp
+# origin/workspace/reorder-labels-branch-width
+# origin/feat/add-kilo-usage-skills
+
+### Fixed in upstream and potentially not needed anymore
+# origin/fix-duplicate-chat-creation
+# origin/feature/agent-task-display
+# origin/usage-shortcuts
+# origin/plan-relay-shortlived-tokens
