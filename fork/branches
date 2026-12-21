@@ -23,7 +23,6 @@ origin/paseo-ls/add-labels-filter
 origin/feat/terminal-close-confirm
 origin/allowedorigins-domain-patterns
 origin/history-navigation-shortcuts
-origin/host-selection-pill-color
 origin/video-file-preview
 
 # Others' PRs, copied from their GitHub forks so we can rebase and edit them.
@@ -31,8 +30,6 @@ origin/feat/open-in-editor-remote-authority
 
 # Fork features not yet sent upstream.
 origin/assign-schedule-labels
-origin/add-profile-selector-schedules
-origin/fix/timeline-image-width
 origin/workspace-commit-push
 origin/reverse-subagents-list
 origin/keep-screen-on-voice-mode
@@ -45,10 +42,15 @@ origin/feat/notify-cli
 # Last on rebuild, so it wins conflicts with the rest of the stack.
 origin/feat/plugin-sidebar-view-surface
 origin/fix/codex-app-server-cwd
-origin/fix/codex-observed-mode-not-override
 origin/fix/claude-completed-reply
 origin/vscode
 
+
+### Merged into another listed branch
+# origin/host-selection-pill-color -> origin/add-paseo-deeplink-hash-prompts
+# origin/fix/timeline-image-width -> origin/video-file-preview
+# origin/fix/codex-observed-mode-not-override -> origin/fix/codex-app-server-cwd
+# origin/add-profile-selector-schedules -> origin/assign-schedule-labels
 
 ### Disabled for now
 # origin/fix/claude-native-tool-details
