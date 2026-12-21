@@ -52,7 +52,11 @@ export function useHeaderMenuActions({
 }
 
 /** The project row under both headers' titles. */
-export function useHeaderProjectRow({ subtitle, isSubtitleDistinct }: WorkspaceHeaderFields) {
+export function useHeaderProjectRow({
+  subtitle,
+  isSubtitleDistinct,
+  currentBranchName,
+}: WorkspaceHeaderFields) {
   const { serverId } = useWorkspaceRef();
   return useMemo(
     () => (
@@ -60,9 +64,10 @@ export function useHeaderProjectRow({ subtitle, isSubtitleDistinct }: WorkspaceH
         subtitle={subtitle}
         isSubtitleDistinct={isSubtitleDistinct}
         serverId={serverId}
+        branchName={currentBranchName}
       />
     ),
-    [subtitle, isSubtitleDistinct, serverId],
+    [subtitle, isSubtitleDistinct, serverId, currentBranchName],
   );
 }
 
