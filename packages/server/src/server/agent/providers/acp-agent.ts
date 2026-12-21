@@ -138,11 +138,12 @@ import {
 } from "../provider-launch-config.js";
 import { renderPromptAttachmentAsText } from "../prompt-attachments.js";
 import { appendOrReplaceGrowingAssistantMessage, runProviderTurn } from "./provider-runner.js";
-import { resolveResumeProcessCwd } from "./resume-process-cwd.js";
+import { isDirectory, resolveResumeProcessCwd } from "./resume-process-cwd.js";
 import {
   buildStringCommandShellInvocation,
   createStringCommandShellEnvOverlay,
 } from "../../../utils/string-command-shell.js";
+import { spawnExitBoundProcess } from "../../../utils/exit-bound-process.js";
 import { spawnProcess } from "../../../utils/spawn.js";
 import {
   type DiagnosticEntry,
@@ -1426,7 +1427,6 @@ export class ACPAgentClient implements AgentClient {
     const probe = await this.spawnProcess(PROBE_ENV, {
       signal,
       deferCleanupOnError: true,
-      ownsProcessGroup: true,
       client: this.buildProbeClient((params) => history.accept(params)),
     });
     try {
@@ -1685,7 +1685,6 @@ export class ACPAgentClient implements AgentClient {
       client?: ACPClient;
       signal?: AbortSignal;
       deferCleanupOnError?: boolean;
-      ownsProcessGroup?: boolean;
     },
   ): Promise<ACPProbeProcess> {
     const configuredOptions = ACPProviderOptionsSchema.parse(options?.providerOptions ?? {});
@@ -1701,18 +1700,16 @@ export class ACPAgentClient implements AgentClient {
     try {
       const spawned = await raceProviderRefreshAbort(
         signal,
-        this.spawnTransport(launchEnv, options?.client, options?.ownsProcessGroup).then(
-          async (spawnedTransport) => {
-            transport = spawnedTransport;
-            // Cancellation can close the process before initialize observes its failure.
-            void spawnedTransport.processError.catch(() => undefined);
-            if (signal?.aborted) {
-              await closeTransport();
-              signal.throwIfAborted();
-            }
-            return spawnedTransport;
-          },
-        ),
+        this.spawnTransport(launchEnv, options?.client).then(async (spawnedTransport) => {
+          transport = spawnedTransport;
+          // Cancellation can close the process before initialize observes its failure.
+          void spawnedTransport.processError.catch(() => undefined);
+          if (signal?.aborted) {
+            await closeTransport();
+            signal.throwIfAborted();
+          }
+          return spawnedTransport;
+        }),
       );
       const probe: UninitializedACPProcess = {
         child: spawned.child,
@@ -1760,13 +1757,11 @@ export class ACPAgentClient implements AgentClient {
   protected async spawnTransport(
     launchEnv?: Record<string, string>,
     client: ACPClient = this.buildProbeClient(),
-    ownsProcessGroup = false,
   ): Promise<ACPProcessTransport> {
     const { command, args } = await this.resolveLaunchCommand();
-    const detached = ownsProcessGroup && process.platform !== "win32";
-    const child = spawnProcess(command, args, {
+    const ownsProcessGroup = process.platform !== "win32";
+    const child = spawnExitBoundProcess(command, args, {
       cwd: process.cwd(),
-      detached,
       ...createProviderEnvSpec({
         runtimeSettings: this.runtimeSettings,
         overlays: [launchEnv],
@@ -1801,7 +1796,7 @@ export class ACPAgentClient implements AgentClient {
         closeOnStreamLimit: true,
         onStreamLimit: (error) => {
           rejectStreamFailure(error);
-          void this.terminateTransportChildQuietly(child, detached);
+          void this.terminateTransportChildQuietly(child, ownsProcessGroup);
         },
       },
     );
@@ -1809,7 +1804,7 @@ export class ACPAgentClient implements AgentClient {
 
     return {
       child,
-      ownsProcessGroup: detached,
+      ownsProcessGroup,
       connection,
       stderrChunks,
       spawnReady: spawnReadyPromise,
@@ -3280,6 +3275,8 @@ export class ACPAgentSession implements AgentSession, ACPClient {
       } catch {}
 
       try {
+        // A provider that never answers session/close must not keep its
+        // process alive past the close.
         if (this.agentCapabilities?.sessionCapabilities?.close) {
           await withTimeout(
             this.connection.unstable_closeSession({ sessionId: this.sessionId }),
@@ -3570,8 +3567,12 @@ export class ACPAgentSession implements AgentSession, ACPClient {
   // Loading an archived agent's history runs nothing in its working directory, which
   // may have been removed with its worktree. session/load still names the original
   // directory; only the process starts from the home directory.
-  private resolveProcessCwd(): Promise<string> {
-    return resolveResumeProcessCwd(this.config.cwd, this.resumePurpose);
+  private async resolveProcessCwd(): Promise<string> {
+    const cwd = await resolveResumeProcessCwd(this.config.cwd, this.resumePurpose);
+    if (this.resumePurpose !== "history" && !(await isDirectory(this.config.cwd))) {
+      throw new Error(`${this.provider} working directory does not exist: ${this.config.cwd}`);
+    }
+    return cwd;
   }
 
   private async spawnProcess(): Promise<SpawnedACPProcess> {
@@ -3586,7 +3587,7 @@ export class ACPAgentSession implements AgentSession, ACPClient {
 
     const command = prefix.command;
     const args = [...prefix.args, ...this.defaultCommand.slice(1)];
-    const child = spawnProcess(command, args, {
+    const child = spawnExitBoundProcess(command, args, {
       wrap: this.wrap,
       cwd: await this.resolveProcessCwd(),
       ...createProviderEnvSpec({
