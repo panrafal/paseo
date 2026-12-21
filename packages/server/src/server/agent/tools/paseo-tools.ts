@@ -76,6 +76,7 @@ import {
 import { createWorkspaceArchive, type WorkspaceArchive } from "../../workspace-archive/index.js";
 import { createAgentCommand } from "../create-agent/create.js";
 import { inheritWorkspaceBackground } from "../create-agent/intent.js";
+import { mergeOmittedCreateAgentSettingsFromUniqueProfile } from "../create-agent/profile-settings.js";
 import type { VoiceCallerContext, VoiceSpeakHandler } from "../../voice-types.js";
 import type { FirstAgentContext } from "../../messages.js";
 import { everyMsToFiveFieldCron } from "@getpaseo/protocol/schedule/cadence";
@@ -2166,12 +2167,22 @@ function createToolCatalog(
     async (args: unknown) => {
       const resolvedArgs = await resolveCreateAgentToolArgs(args);
       const { parsedArgs } = resolvedArgs;
-      const settings = parsedArgs.settings ?? {};
       const detached = resolvedArgs.detached;
       const subscribe =
         resolvedArgs.kind === "agent-scoped" ? (parsedArgs.subscribe ?? !detached) : false;
-      const selectedProvider = resolveRequiredProviderModel(parsedArgs.provider).provider;
-      const createConfig = resolveCreateAgentConfig(selectedProvider, settings.systemPrompt);
+      const resolvedProviderModel = resolveRequiredProviderModel(parsedArgs.provider);
+      const selectedProvider = resolvedProviderModel.provider;
+      const settings =
+        mergeOmittedCreateAgentSettingsFromUniqueProfile({
+          profiles: daemonConfigStore?.get().agentProfiles ?? [],
+          provider: selectedProvider,
+          model: resolvedProviderModel.model,
+          settings: parsedArgs.settings,
+        }) ?? {};
+      const createConfig = resolveCreateAgentConfig(
+        selectedProvider,
+        parsedArgs.settings?.systemPrompt,
+      );
       callerPolicy.assertMutableLabels(parsedArgs.labels);
       const { snapshot } = await createAgentCommand(
         {

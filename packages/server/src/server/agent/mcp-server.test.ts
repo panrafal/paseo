@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import { z } from "zod";
 
 import { createTestLogger } from "../../test-utils/test-logger.js";
+import { SYSTEM_PLUGIN_CALLER } from "../authorization/index.js";
 import { createAgentMcpServer as createAgentMcpServerWithDependencies } from "./mcp-server.js";
 import { WorkspaceInspectPayloadSchema } from "./discovery-projections.js";
 import { PaseoToolInputError } from "./tools/types.js";
@@ -2046,6 +2047,72 @@ describe("create_agent MCP tool", () => {
       }),
       undefined,
       expect.objectContaining({ workspaceId: "workspace-created", background: false }),
+    );
+  });
+
+  it("fills omitted profile features when create_agent uniquely matches a configured profile", async () => {
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    spies.agentManager.createAgent.mockResolvedValue({
+      id: "profile-agent",
+      cwd: REPO_CWD,
+      lifecycle: "idle",
+      currentModeId: "auto",
+      availableModes: [],
+      config: { title: "Profile test", featureValues: { fast_mode: true } },
+    } as ManagedAgent);
+
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      ensureWorkspaceForCreate,
+      daemonConfigStore: daemonConfigStoreStub([
+        {
+          id: "profile_codex_medium",
+          name: "Codex Medium",
+          provider: "codex",
+          model: "gpt-5.4",
+          modeId: "auto",
+          thinkingOptionId: "high",
+          featureValues: { fast_mode: true },
+        },
+        {
+          id: "profile_codex_reader",
+          name: "Codex Reader",
+          provider: "codex",
+          model: "gpt-5.4",
+          modeId: "auto",
+          thinkingOptionId: "low",
+          featureValues: { fast_mode: false },
+        },
+      ]),
+      logger,
+    });
+    const tool = registeredTool(server, "create_agent");
+    await tool.handler({
+      ...detachedDirectoryWorkspace(existingCwd),
+      title: "Profile test",
+      provider: "codex/gpt-5.4",
+      initialPrompt: "Do work",
+      settings: { modeId: "auto", thinkingOptionId: "high" },
+    });
+
+    expect(spies.agentManager.createAgent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "codex",
+        model: "gpt-5.4",
+        modeId: "auto",
+        thinkingOptionId: "high",
+        providerOptions: { fast_mode: true },
+      }),
+      undefined,
+      {
+        background: false,
+        caller: SYSTEM_PLUGIN_CALLER,
+        env: undefined,
+        owner: undefined,
+        workspaceId: "workspace-created",
+      },
     );
   });
 
