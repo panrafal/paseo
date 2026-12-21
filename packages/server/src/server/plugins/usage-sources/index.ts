@@ -228,15 +228,22 @@ export class UsageSourceRegistry {
     for (const reports of this.defaultsByScope.values()) deletePrefixed(reports, prefix);
     for (const agent of this.byAgent.values()) deletePrefixed(agent.reports, prefix);
     deletePrefixed(this.known, prefix);
+    this.invalidateSource(id);
+    this.observedAgents.clear();
+    this.byTarget.clear();
+    this.targetDiscovery.clear();
+  }
+
+  /** Discard cached and in-flight reads so the next request observes source-side mutations. */
+  invalidateSource(id: string): void {
+    this.cacheEpochBySource.set(id, this.cacheEpoch(id) + 1);
+    const prefix = `${id}:`;
     deletePrefixed(this.cache, prefix);
     deletePrefixed(this.successful, prefix);
     deletePrefixed(this.pending, prefix);
     deletePrefixed(this.failures, prefix);
     deletePrefixed(this.backoff, prefix);
     this.clearPrefixedBackoffTimers(prefix);
-    this.observedAgents.clear();
-    this.byTarget.clear();
-    this.targetDiscovery.clear();
   }
 
   /**
@@ -1366,9 +1373,11 @@ export class UsageSourceRegistry {
     return merged;
   }
 
-  // COMPAT(providerUsageList): added in v0.1.98, remove after 2027-03-26.
-  async listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }> {
-    const reports = await this.listReports();
+  // COMPAT(providerUsageList): added in v0.9.3, remove after 2027-03-26.
+  async listLegacyUsage(
+    options: { forceRefresh?: boolean } = {},
+  ): Promise<{ fetchedAt: string; providers: ProviderUsage[] }> {
+    const reports = await this.listReports(options);
     return {
       fetchedAt: reports.length
         ? reports.reduce(

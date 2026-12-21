@@ -6,6 +6,7 @@ import type pino from "pino";
 import type { ProviderInstallation, ProviderRegistration } from "@getpaseo/plugin/server/provider";
 import type { HostedProviderRegistration } from "../agent/plugin-provider.js";
 import {
+  CodexBankedResetOutcomeSchema,
   PluginIdSchema,
   type PluginLogEntry,
   type PluginListItem,
@@ -409,8 +410,32 @@ export class PluginService {
     return this.usageSources.resolveTargetReports(...args);
   }
 
-  listLegacyUsage() {
-    return this.usageSources.listLegacyUsage();
+  listLegacyUsage(options?: { forceRefresh?: boolean }) {
+    return this.usageSources.listLegacyUsage(options);
+  }
+
+  supportsCodexBankedResets(): boolean {
+    return this.usageSourceIdsByPlugin.get("codex-usage-source")?.includes("codex") === true;
+  }
+
+  async consumeCodexBankedReset(input: {
+    creditId: string;
+    idempotencyKey: string;
+  }): Promise<import("@getpaseo/protocol/messages").CodexBankedResetOutcome> {
+    if (!this.supportsCodexBankedResets()) {
+      throw new Error("Codex banked resets are unavailable on this host.");
+    }
+    try {
+      const { output } = await this.runtime.invokeWithPermissions(
+        "codex-usage-source",
+        "codex.consume_banked_reset",
+        input,
+      );
+      return CodexBankedResetOutcomeSchema.parse(output);
+    } finally {
+      // A timed-out POST may still have spent the credit. Discard pre-reset reads too.
+      this.usageSources.invalidateSource("codex");
+    }
   }
 
   subscribeUsageReports(listener: (entry: UsageReportEntry) => void): () => void {

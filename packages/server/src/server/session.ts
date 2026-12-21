@@ -41,6 +41,7 @@ import type { BrowserToolsBroker } from "./browser-tools/broker.js";
 import { BrowserAutomationHostCapabilitySchema } from "@getpaseo/protocol/browser-automation/capabilities";
 import type {
   SessionEventSubscription,
+  CodexBankedResetOutcome,
   UsageReportEntry,
   ProviderUsage,
 } from "@getpaseo/protocol/messages";
@@ -748,7 +749,15 @@ export interface SessionOptions {
       forceRefresh?: boolean;
       reportIds?: string[];
     }): Promise<UsageReportEntry[]>;
-    listLegacyUsage(): Promise<{ fetchedAt: string; providers: ProviderUsage[] }>;
+    listLegacyUsage(options?: { forceRefresh?: boolean }): Promise<{
+      fetchedAt: string;
+      providers: ProviderUsage[];
+    }>;
+    supportsCodexBankedResets?(): boolean;
+    consumeCodexBankedReset?(input: {
+      creditId: string;
+      idempotencyKey: string;
+    }): Promise<CodexBankedResetOutcome>;
     hasHook?: (name: string) => boolean;
     checkAgentMessageBefore?: import("./plugins/lifecycle/index.js").PluginLifecycle["checkAgentMessageBefore"];
   };
@@ -4719,6 +4728,8 @@ export class Session {
         return this.providerCatalogSession.handleUpdateProviderRequest(msg);
       case "provider.instance.secrets.set.request":
         return this.providerCatalogSession.handleProviderInstanceSecretsSetRequest(msg);
+      case "provider.codex.consume_banked_reset.request":
+        return this.usageSession.handleCodexBankedResetConsumeRequest(msg);
       case "provider.usage.list.request":
         return this.usageSession.handleLegacyList(msg);
       case "usage.list_reports.request":
