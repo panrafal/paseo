@@ -52,6 +52,7 @@ import type {
   CreationSnapshot,
   AgentCreateRequest,
 } from "@getpaseo/protocol/messages";
+import { AGENT_TIMELINE_ERROR_CWD_MISSING } from "@getpaseo/protocol/messages";
 import { fingerprintRequest, type MessageReceipts } from "./message-receipts/index.js";
 import { startProviderSwitchTurn } from "./agent/provider-switch-turn.js";
 import {
@@ -186,6 +187,7 @@ import {
   AgentManager,
   AgentProviderSwitchStartError,
   AgentRunCancellationError,
+  WorkingDirectoryMissingError,
 } from "./agent/agent-manager.js";
 import { buildTimelinePromptIndex } from "./agent/timeline-prompt-index.js";
 import { ProviderSnapshotManager } from "./agent/provider-snapshot-manager.js";
@@ -10880,6 +10882,23 @@ export class Session {
     });
   }
 
+  private logTimelineFetchError(
+    agentId: string,
+    error: unknown,
+  ): typeof AGENT_TIMELINE_ERROR_CWD_MISSING | undefined {
+    if (error instanceof WorkingDirectoryMissingError) {
+      // Removed worktrees are expected for archived work. Log without a stack
+      // and tell clients to stop retrying until the working directory is restored.
+      this.sessionLogger.warn(
+        { agentId, cwd: error.cwd },
+        "Timeline unavailable: agent working directory no longer exists",
+      );
+      return AGENT_TIMELINE_ERROR_CWD_MISSING;
+    }
+    this.sessionLogger.error({ err: error, agentId }, "Failed to handle fetch_agent_timeline_request");
+    return undefined;
+  }
+
   private async handleFetchAgentTimelineRequest(
     msg: Extract<SessionInboundMessage, { type: "fetch_agent_timeline_request" }>,
     source?: object,
@@ -10990,10 +11009,7 @@ export class Session {
         this.emit(response);
       }
     } catch (error) {
-      this.sessionLogger.error(
-        { err: error, agentId: msg.agentId },
-        "Failed to handle fetch_agent_timeline_request",
-      );
+      const errorCode = this.logTimelineFetchError(msg.agentId, error);
       this.emitForSource(
         {
           type: "fetch_agent_timeline_response",
@@ -11015,6 +11031,7 @@ export class Session {
             ...(msg.mergeWindow === true ? { mergeWindow: true } : {}),
             entries: [],
             error: error instanceof Error ? error.message : String(error),
+            ...(errorCode ? { errorCode } : {}),
           },
         },
         source,
