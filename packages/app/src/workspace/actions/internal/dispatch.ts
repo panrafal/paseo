@@ -1,3 +1,4 @@
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 import type { ActionDeclined, ActionHandler, ActionInvocation } from "@/actions";
 import type { PullRequestOpenLocation } from "@/hooks/use-settings";
 import type { WorkspacePaneState } from "@/screens/workspace/workspace-pane-state";
@@ -144,6 +145,11 @@ function activeFilePath({ focusedPane }: WorkspaceActionContext): string | null 
 }
 
 function toggleBothSidebars({ commands, host, isCompact }: WorkspaceActionContext): void {
+  if (!getWorkspaceSurfaceConfig().showFileExplorer) {
+    if (host.sidebars.isAgentListOpen()) host.sidebars.closeAgentList();
+    else host.sidebars.openAgentList();
+    return;
+  }
   toggleDesktopSidebarsWithCheckoutIntent({
     isAgentListOpen: host.sidebars.isAgentListOpen(),
     isExplorerOpen: host.sidebars.isExplorerOpen(),

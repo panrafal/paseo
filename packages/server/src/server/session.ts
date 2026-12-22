@@ -36,6 +36,7 @@ import {
   createAuthenticationSession,
   isAuthenticationRequest,
 } from "./authentication/index.js";
+import type { NotifyHandler } from "./notify.js";
 import { searchTimeline } from "./agent/chat-search/index.js";
 import type { BrowserToolsBroker } from "./browser-tools/broker.js";
 import { BrowserAutomationHostCapabilitySchema } from "@getpaseo/protocol/browser-automation/capabilities";
@@ -632,6 +633,7 @@ export interface SessionOptions {
   sourceId?: string;
   routed?: boolean;
   principalId?: string;
+  onNotify?: NotifyHandler;
   browserToolsBroker?: BrowserToolsBroker | null;
   clientId: string;
   pluginId?: string;
@@ -1134,7 +1136,10 @@ export class Session {
   private readonly createAgentLifecycleDispatch: CreateAgentLifecycleDispatch;
   private readonly creationService: Pick<CreationService, "create" | "subscribe">;
 
+  private readonly onNotify: NotifyHandler | undefined;
+
   constructor(options: SessionOptions) {
+    this.onNotify = options.onNotify;
     const {
       clientId,
       permissions,
@@ -4515,6 +4520,8 @@ export class Session {
         return this.checkoutSession.handleRefreshRequest(msg);
       case "checkout.discard_changes.request":
         return this.checkoutSession.handleCheckoutDiscardChangesRequest(msg);
+      case "checkout.reset_to_upstream.request":
+        return this.checkoutSession.handleCheckoutResetToUpstreamRequest(msg);
       case "checkout_pr_create_request":
         return this.checkoutSession.handleCheckoutPrCreateRequest(msg);
       case "checkout_pr_merge_request":
@@ -4605,6 +4612,8 @@ export class Session {
     switch (msg.type) {
       case "workspace.label.list.request":
         return this.handleWorkspaceLabelList(msg);
+      case "workspace.label.create.request":
+        return this.handleWorkspaceLabelCreate(msg);
       case "workspace.label.assignment.set.request":
         return this.handleWorkspaceLabelAssignment(msg);
       case "workspace.label.update.request":
@@ -4755,6 +4764,10 @@ export class Session {
 
   private async dispatchMiscMessage(msg: SessionInboundMessage): Promise<void> {
     switch (msg.type) {
+      case "agent.notify.request":
+        if (!this.onNotify) throw new Error("Notifications are unavailable");
+        this.emit({ type: "agent.notify.response", payload: await this.onNotify(msg) });
+        return;
       case "list_commands_request":
         await this.handleListCommandsRequest(msg);
         return;
@@ -9317,6 +9330,20 @@ export class Session {
       pending.clear();
     } catch (error) {
       await owner.release();
+      this.emitWorkspaceLabelError(request, error);
+    }
+  }
+
+  private async handleWorkspaceLabelCreate(
+    request: Extract<SessionInboundMessage, { type: "workspace.label.create.request" }>,
+  ): Promise<void> {
+    try {
+      const label = await this.requireWorkspaceLabels().create(request.label);
+      this.emit({
+        type: "workspace.label.create.response",
+        payload: { requestId: request.requestId, label },
+      });
+    } catch (error) {
       this.emitWorkspaceLabelError(request, error);
     }
   }

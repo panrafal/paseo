@@ -6,6 +6,19 @@ import type { KeybindingInput } from "@/keyboard";
  * user's stored overrides, so an id never changes once shipped.
  */
 export const CORE_BINDINGS: readonly KeybindingInput[] = [
+  // Browser and OS history conventions collide with workspace and window shortcuts.
+  {
+    id: "navigation-history-back",
+    actionId: "paseo/navigation.history.back",
+    combo: "",
+    when: { commandCenter: false },
+  },
+  {
+    id: "navigation-history-forward",
+    actionId: "paseo/navigation.history.forward",
+    combo: "",
+    when: { commandCenter: false },
+  },
   // --- Open project ---
   // Open project moved from Cmd+Shift+O to Cmd+O. The binding ids intentionally
   // keep their original "cmd-shift-o" / "ctrl-shift-o" names: user shortcut

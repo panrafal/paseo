@@ -157,6 +157,7 @@ import {
 } from "./workspace-registry.js";
 import { workspaceRegistryFiles } from "./workspace-registry-storage.js";
 import { CheckoutDiffManager } from "./checkout-diff-manager.js";
+import { ScheduleStore } from "./schedule/store.js";
 import { ScheduleService } from "./schedule/service.js";
 import { DaemonConfigStore, type MutableDaemonConfig } from "./daemon-config-store.js";
 import {
@@ -1191,7 +1192,10 @@ async function assemblePaseoDaemon({
   workspaceRegistry = new FileBackedWorkspaceRegistry(workspaceRegistryFile.filePath, logger, {
     legacyFilePath: workspaceRegistryFile.legacyFilePath,
   });
+  const scheduleStore = new ScheduleStore(path.join(config.paseoHome, "schedules"), logger);
   const workspaceLabelService = createWorkspaceLabelService({
+    scheduleStore,
+    logger,
     paseoHome: config.paseoHome,
     workspaceRegistry,
   });
@@ -1767,7 +1771,7 @@ async function assemblePaseoDaemon({
     }
   };
   const scheduleService = new ScheduleService({
-    paseoHome: config.paseoHome,
+    store: scheduleStore,
     logger,
     agentManager,
     agentStorage,
@@ -1775,6 +1779,7 @@ async function assemblePaseoDaemon({
     createDirectoryWorkspace: createScheduleLocalWorkspaceExternal,
     createPaseoWorktreeWorkspace: createSchedulePaseoWorktreeExternal,
     archiveWorkspace: archiveScheduleWorkspaceExternal,
+    workspaceLabels: workspaceLabelService,
   });
   // Only occurrences before recovery count as downtime. Later slots wait for plugin startup.
   await scheduleService.recover();

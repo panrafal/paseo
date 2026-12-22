@@ -188,7 +188,10 @@ export function remoteObservation(client: DaemonClient): HostObservation {
         snapshot: () => {},
         update: (message) => {
           if (message.type !== "agent_stream" || message.payload.agentId !== agentId) return;
-          receive({ event: message.payload.event });
+          const { event } = message.payload;
+          // Attention notifications do not describe changes to the observed agent or turn.
+          if (event.type === "attention_required") return;
+          receive({ event });
         },
         error: onError,
       });

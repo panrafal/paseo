@@ -3,6 +3,11 @@ import { useSharedValue } from "react-native-reanimated";
 import type { FileDropContextValue } from "./context";
 import type { FileDropSink } from "./types";
 
+interface FileDropRegistration {
+  getSink: () => FileDropSink | null;
+  isActive: () => boolean;
+}
+
 /**
  * Shared drop-zone state controller across platforms: owns sink registration, UI-thread
  * drag/suppression flags, resetting active drag state when disabled, and the single
@@ -12,7 +17,7 @@ export function useFileDropZoneController({ disabled }: { disabled: boolean }) {
   const isDragging = useSharedValue(false);
   const suppressed = useSharedValue(false);
   const hasSink = useSharedValue(false);
-  const activeGetSink = useRef<(() => FileDropSink | null) | null>(null);
+  const registrations = useRef<FileDropRegistration[]>([]);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
 
@@ -23,14 +28,13 @@ export function useFileDropZoneController({ disabled }: { disabled: boolean }) {
   }, [disabled, isDragging]);
 
   const registerSink = useCallback(
-    (getSink: () => FileDropSink | null) => {
-      activeGetSink.current = getSink;
+    (getSink: () => FileDropSink | null, isActive: () => boolean) => {
+      const registration: FileDropRegistration = { getSink, isActive };
+      registrations.current = [...registrations.current, registration];
       hasSink.value = true;
       return () => {
-        if (activeGetSink.current === getSink) {
-          activeGetSink.current = null;
-          hasSink.value = false;
-        }
+        registrations.current = registrations.current.filter((entry) => entry !== registration);
+        hasSink.value = registrations.current.length > 0;
       };
     },
     [hasSink],
@@ -40,7 +44,15 @@ export function useFileDropZoneController({ disabled }: { disabled: boolean }) {
     if (disabledRef.current || suppressed.value || !hasSink.value) {
       return null;
     }
-    return activeGetSink.current?.() ?? null;
+    // The focused consumer takes priority over background composers.
+    const entries = registrations.current;
+    for (let index = entries.length - 1; index >= 0; index -= 1) {
+      const entry = entries[index];
+      if (entry?.isActive()) {
+        return entry.getSink();
+      }
+    }
+    return entries[entries.length - 1]?.getSink() ?? null;
   }, [hasSink, suppressed]);
 
   const ctx = useMemo<FileDropContextValue>(

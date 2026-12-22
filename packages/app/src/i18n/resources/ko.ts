@@ -914,6 +914,7 @@ export const ko: TranslationResources = {
         agentArchived: "에이전트를 보관했습니다",
         agentsArchivedCount: "에이전트 {{count}}개를 보관했습니다",
         undoArchive: "실행 취소",
+        failedToSaveClosePreference: "터미널 닫기 설정을 저장하지 못했습니다",
       },
       confirmations: {
         close: "닫기",
@@ -927,6 +928,8 @@ export const ko: TranslationResources = {
           "탭 {{count}}개에 저장되지 않은 변경 사항이 있습니다. 탭을 닫으면 해당 초안이 삭제됩니다.",
         closeTerminalTitle: "터미널을 닫을까요?",
         closeTerminalMessage: "이 터미널에서 실행 중인 프로세스가 즉시 중지됩니다.",
+        rememberChoice: "이 선택 기억하기",
+        closeAndDontAskAgain: "닫고 다시 묻지 않기",
         archiveRunningAgentTitle: "실행 중인 에이전트를 보관할까요?",
         archiveRunningAgentMessage:
           "이 에이전트는 아직 실행 중입니다. 보관하면 에이전트가 중지되고 탭이 닫힙니다.",
@@ -1025,6 +1028,11 @@ export const ko: TranslationResources = {
           pending: "커밋하는 중...",
           success: "커밋됨",
         },
+        commitAndPush: {
+          label: "커밋 후 푸시",
+          pending: "커밋하고 푸시하는 중...",
+          success: "커밋 후 푸시됨",
+        },
         pull: {
           label: "풀",
           pending: "가져오는 중...",
@@ -1039,6 +1047,24 @@ export const ko: TranslationResources = {
           label: "풀 후 푸시",
           pending: "가져온 뒤 푸시하는 중...",
           success: "가져온 뒤 푸시됨",
+        },
+        resetToUpstream: {
+          label: "origin으로 재설정",
+          pending: "재설정 중...",
+          success: "origin으로 재설정함",
+          confirmTitle: "origin으로 재설정할까요?",
+          confirmMessage:
+            "이 브랜치와 업스트림이 모두 변경되었습니다. 재설정하면 로컬 커밋과 커밋하지 않은 변경 사항이 삭제되고 이 브랜치가 업스트림과 같아집니다.",
+          confirm: "재설정",
+        },
+        forcePush: {
+          label: "origin에 강제 푸시",
+          pending: "강제 푸시 중...",
+          success: "강제 푸시함",
+          confirmTitle: "origin에 강제 푸시할까요?",
+          confirmMessage:
+            "이 브랜치와 업스트림이 모두 변경되었습니다. 강제 푸시하면 업스트림 브랜치가 로컬 커밋으로 바뀌고 업스트림에만 있는 커밋은 제거됩니다. 마지막 fetch 이후 업스트림이 변경되었다면 푸시가 거부됩니다.",
+          confirm: "강제 푸시",
         },
         viewPr: "PR 보기",
         viewPr_mr: "MR 보기",
@@ -1093,6 +1119,8 @@ export const ko: TranslationResources = {
           pullUpToDate: "이 브랜치가 이미 최신 상태이므로 풀을 사용할 수 없습니다",
           pushNoRemote:
             "이 브랜치가 아직 원격에 연결되어 있지 않아 여기서 푸시를 사용할 수 없습니다",
+          commitAndPushNoRemote:
+            "이 브랜치가 아직 원격에 연결되지 않아 커밋 후 푸시를 사용할 수 없습니다",
           pushBehind: "먼저 가져와야 할 최신 변경 사항이 있어 아직 푸시를 사용할 수 없습니다",
           pushNothing: "새로 보낼 항목이 없어 푸시를 사용할 수 없습니다",
           pushUpstreamGone: "이 브랜치가 추적하는 브랜치가 더 이상 없어 푸시를 사용할 수 없습니다",
@@ -1133,9 +1161,12 @@ export const ko: TranslationResources = {
         },
         toasts: {
           failedCommit: "커밋하지 못했습니다",
+          failedCommitAndPush: "커밋 후 푸시하지 못했습니다",
           failedPull: "가져오지 못했습니다",
           failedPush: "푸시하지 못했습니다",
           failedPullAndPush: "풀 후 푸시하지 못했습니다",
+          failedResetToUpstream: "origin으로 재설정하지 못했습니다",
+          failedForcePush: "강제 푸시하지 못했습니다",
           failedCreatePr: "PR을 생성하지 못했습니다",
           failedMergePr: "PR을 병합하지 못했습니다",
           failedEnableAutoMerge: "자동 병합을 사용 설정하지 못했습니다",
@@ -1233,6 +1264,10 @@ export const ko: TranslationResources = {
         openIn: "{{target}}에서 워크스페이스 열기",
         openFileIn: "{{target}}에서 {{fileName}} 열기",
         failedOpen: "워크스페이스를 열지 못했습니다",
+        failedOpenFile: "파일을 열지 못했습니다",
+        setUp: "설정…",
+        setUpRemoteHost: "이 호스트를 에디터에서 여는 설정",
+        setUpToast: "{{host}}을(를) 에디터에서 열려면 에디터에서 열기에서 SSH 호스트를 설정하세요.",
       },
       pr: {
         actions: {
@@ -1351,6 +1386,8 @@ export const ko: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection:
+      "선택한 라벨 중 일부가 더 이상 존재하지 않습니다. 계속하려면 해당 라벨을 제거하세요.",
     title: "레이블",
     unlabelled: "레이블 없음",
     create: "레이블 만들기",
@@ -1932,6 +1969,11 @@ export const ko: TranslationResources = {
     errorTitle: "문제가 발생했습니다",
     errorDescription:
       "로컬 서버를 시작하지 못했습니다. 이 문제가 계속되면 아래 로그를 포함하여 GitHub에 문제를 보고해 주세요.",
+    status: {
+      connecting: "Paseo 데몬에 연결 중…",
+      loadingWorkspaces: "워크스페이스를 불러오는 중…",
+      opening: "Paseo에서 이 폴더를 여는 중…",
+    },
     logs: {
       loading: "데몬 로그 불러오는 중...",
       unavailable: "사용 가능한 데몬 로그가 없습니다.",
@@ -2732,6 +2774,7 @@ export const ko: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "이미지",
+          video: "동영상",
           source: "소스",
         },
       },
@@ -2739,6 +2782,8 @@ export const ko: TranslationResources = {
       loading: "파일 불러오는 중...",
       noPreview: "사용 가능한 미리보기가 없습니다",
       binaryPreviewUnavailable: "바이너리 미리보기를 사용할 수 없습니다",
+      videoPlaybackFailed:
+        "이 동영상을 재생할 수 없습니다. 파일이 손상되었거나 이 기기에서 지원하지 않는 형식일 수 있습니다.",
       tooLargeToDisplay: "이 파일은 너무 커서 표시할 수 없습니다",
       documentUnsupported: "{{type}} 파일은 이 기기에서 표시할 수 없습니다",
       failedToLoad: "파일을 불러오지 못했습니다",
@@ -3326,6 +3371,10 @@ export const ko: TranslationResources = {
         description: "내장 터미널 버퍼에 보관되는 줄 수",
         accessibilityLabel: "터미널 스크롤백 줄 수",
       },
+      confirmTerminalClose: {
+        label: "터미널 닫기 전 확인",
+        description: "터미널 탭을 닫기 전에 물어봅니다",
+      },
       autoExpandReasoning: {
         label: "추론 항상 펼치기",
         description: "에이전트의 사고 및 추론 블록을 기본적으로 모두 펼쳐 표시합니다.",
@@ -3577,6 +3626,8 @@ export const ko: TranslationResources = {
         closePane: "창 닫기",
         newTerminal: "새 터미널",
         searchFiles: "파일 검색",
+        historyBack: "기록 뒤로",
+        historyForward: "기록 앞으로",
         toggleCommandCenter: "명령 센터 토글",
         showArchived: "보관된 항목 보기",
         showKeyboardShortcuts: "키보드 단축키 표시",
@@ -3680,6 +3731,21 @@ export const ko: TranslationResources = {
         },
         preview: {
           workspaceName: "내-워크스페이스",
+        },
+      },
+      openInEditor: {
+        title: "에디터에서 열기",
+        info: "에디터에서 열기는 이 컴퓨터에 설치된 에디터를 실행합니다. 데몬이 다른 머신에서 실행 중이면 에디터가 SSH로 접근합니다. VS Code와 Cursor는 Remote-SSH를, Zed는 ssh:// URL을 사용합니다.",
+        sshHost: {
+          label: "SSH 호스트",
+          hint: "이 컴퓨터의 에디터가 SSH로 이 호스트의 파일을 열 수 있게 합니다",
+          notSet: "설정되지 않음",
+          editLabel: "SSH 호스트 편집",
+          modalTitle: "SSH 호스트",
+          modalHint: "보통 ~/.ssh/config의 별칭입니다(예: my-dev-host). 비워 두면 비활성화됩니다.",
+          placeholder: "my-dev-host",
+          save: "저장",
+          invalid: "공백이나 슬래시 없이 하나의 SSH 호스트를 사용하세요.",
         },
       },
       notFound: "호스트를 찾을 수 없습니다",

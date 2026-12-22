@@ -911,6 +911,7 @@ export const en = {
         agentArchived: "Agent archived",
         agentsArchivedCount: "{{count}} agents archived",
         undoArchive: "Undo",
+        failedToSaveClosePreference: "Couldn't save your terminal close preference",
       },
       confirmations: {
         close: "Close",
@@ -924,6 +925,8 @@ export const en = {
         bulkUnsaved: "{{count}} tab(s) have unsaved changes. Closing will discard those drafts.",
         closeTerminalTitle: "Close terminal?",
         closeTerminalMessage: "Any running process in this terminal will be stopped immediately.",
+        rememberChoice: "Remember this choice",
+        closeAndDontAskAgain: "Close and don't ask again",
         archiveRunningAgentTitle: "Archive running agent?",
         archiveRunningAgentMessage:
           "This agent is still running. Archiving it will stop the agent and close the tab.",
@@ -1022,6 +1025,11 @@ export const en = {
           pending: "Committing...",
           success: "Committed",
         },
+        commitAndPush: {
+          label: "Commit and push",
+          pending: "Committing and pushing...",
+          success: "Committed and pushed",
+        },
         pull: {
           label: "Pull",
           pending: "Pulling...",
@@ -1036,6 +1044,24 @@ export const en = {
           label: "Pull and push",
           pending: "Pulling and pushing...",
           success: "Pulled and pushed",
+        },
+        resetToUpstream: {
+          label: "Reset to origin",
+          pending: "Resetting...",
+          success: "Reset to origin",
+          confirmTitle: "Reset to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Resetting discards your local commits and any uncommitted changes, and makes this branch match its upstream.",
+          confirm: "Reset",
+        },
+        forcePush: {
+          label: "Force push to origin",
+          pending: "Force pushing...",
+          success: "Force pushed",
+          confirmTitle: "Force push to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Force pushing replaces the upstream branch with your local commits and removes the commits only it has. The push is refused if the upstream changed since the last fetch.",
+          confirm: "Force push",
         },
         viewPr: "View PR",
         viewPr_mr: "View MR",
@@ -1093,6 +1119,8 @@ export const en = {
           pullUpToDate: "Pull isn't available because this branch is already up to date",
           pushNoRemote:
             "Push isn't available here because this branch is not connected to a remote yet",
+          commitAndPushNoRemote:
+            "Commit and push isn't available here because this branch is not connected to a remote yet",
           pushBehind: "Push isn't available yet because there are newer changes to bring in first",
           pushNothing: "Push isn't available because there is nothing new to send",
           pushUpstreamGone:
@@ -1137,9 +1165,12 @@ export const en = {
         },
         toasts: {
           failedCommit: "Failed to commit",
+          failedCommitAndPush: "Failed to commit and push",
           failedPull: "Failed to pull",
           failedPush: "Failed to push",
           failedPullAndPush: "Failed to pull and push",
+          failedResetToUpstream: "Failed to reset to origin",
+          failedForcePush: "Failed to force push",
           failedCreatePr: "Failed to create PR",
           failedMergePr: "Failed to merge PR",
           failedEnableAutoMerge: "Failed to enable auto-merge",
@@ -1237,6 +1268,10 @@ export const en = {
         openIn: "Open workspace in {{target}}",
         openFileIn: "Open {{fileName}} in {{target}}",
         failedOpen: "Failed to open workspace",
+        failedOpenFile: "Failed to open file",
+        setUp: "Set up…",
+        setUpRemoteHost: "Set up opening this host in an editor",
+        setUpToast: "To open {{host}} in an editor, set its SSH host under Open in editor.",
       },
       pr: {
         actions: {
@@ -1355,6 +1390,7 @@ export const en = {
     },
   },
   workspaceLabels: {
+    staleSelection: "Some selected labels no longer exist. Remove them to continue.",
     title: "Labels",
     unlabelled: "Unlabelled",
     create: "Create label",
@@ -1935,6 +1971,11 @@ export const en = {
     errorTitle: "Something went wrong",
     errorDescription:
       "The local server failed to start. If this keeps happening, please report the issue on GitHub and include the logs below.",
+    status: {
+      connecting: "Connecting to the Paseo daemon…",
+      loadingWorkspaces: "Loading your workspaces…",
+      opening: "Opening this folder in Paseo…",
+    },
     logs: {
       loading: "Loading daemon logs...",
       unavailable: "No daemon logs available.",
@@ -2730,6 +2771,7 @@ export const en = {
           markdown: "Markdown",
           html: "HTML",
           image: "Image",
+          video: "Video",
           source: "Source",
         },
       },
@@ -2737,6 +2779,8 @@ export const en = {
       loading: "Loading file...",
       noPreview: "No preview available",
       binaryPreviewUnavailable: "Binary preview unavailable",
+      videoPlaybackFailed:
+        "Unable to play this video. The file may be damaged or its format may not be supported on this device.",
       tooLargeToDisplay: "This file is too large to display",
       documentUnsupported: "{{type}} files can't be shown on this device",
       failedToLoad: "Failed to load file",
@@ -3404,6 +3448,10 @@ export const en = {
         description: "Lines kept in the built-in terminal buffer",
         accessibilityLabel: "Terminal scrollback lines",
       },
+      confirmTerminalClose: {
+        label: "Confirm closing terminals",
+        description: "Ask before closing a terminal tab",
+      },
       autoExpandReasoning: {
         label: "Always expand reasoning",
         description: "Show agent thinking and chain-of-thought blocks fully expanded by default",
@@ -3654,6 +3702,8 @@ export const en = {
         closePane: "Close pane",
         newTerminal: "New terminal",
         searchFiles: "Search files",
+        historyBack: "History back",
+        historyForward: "History forward",
         toggleCommandCenter: "Toggle command center",
         showArchived: "Show archived",
         showKeyboardShortcuts: "Show keyboard shortcuts",
@@ -3757,6 +3807,22 @@ export const en = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "Open in editor",
+        info: "Open in editor launches the editor installed on this computer. When the daemon runs on another machine, the editor reaches it over SSH — VS Code and Cursor through Remote-SSH, Zed through an ssh:// URL.",
+        sshHost: {
+          label: "SSH host",
+          hint: "Lets editors on this computer open this host's files over SSH",
+          notSet: "Not set",
+          editLabel: "Edit the SSH host",
+          modalTitle: "SSH host",
+          modalHint:
+            "Normally an alias from your ~/.ssh/config, such as my-dev-host. Leave empty to turn this off.",
+          placeholder: "my-dev-host",
+          save: "Save",
+          invalid: "Use a single SSH host, with no spaces or slashes.",
         },
       },
       notFound: "Host not found",

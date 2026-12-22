@@ -46,7 +46,8 @@ export async function deliverDroppedPaths(input: {
   }
 
   if (sink.onGenericFiles) {
-    sink.onGenericFiles([...items]);
+    // Native path drops carry no modifier state.
+    sink.onGenericFiles([...items], "reference");
   }
 
   const onFiles = sink.onFiles;

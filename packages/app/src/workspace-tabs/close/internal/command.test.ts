@@ -159,6 +159,7 @@ function setup() {
   );
   const tabs = createWorkspaceTabClose({
     confirm: dialog.confirm,
+    confirmTerminalClose: dialog.confirm,
     reportError: (message) => errors.push(message),
     reportWarning: (message) => warnings.push(message),
     getClient: () => (connected ? (currentDaemon as unknown as DaemonClient) : null),

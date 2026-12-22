@@ -16,7 +16,9 @@ const claimBridge = createIosHardwareClaimBridge(module);
 export function subscribeHardwareKeyboard(
   handler: (event: HardwareKeyboardEvent) => void,
 ): () => void {
-  const subscription = module.addListener("onHardwareKeyboardShortcut", handler);
+  const subscription = module.addListener("onHardwareKeyboardShortcut", (event) => {
+    if (event.phase === "down" || event.phase === "up") handler(event);
+  });
   return () => subscription.remove();
 }
 export function setHardwareKeyboardOverlayKeys(keys: readonly string[]): void {

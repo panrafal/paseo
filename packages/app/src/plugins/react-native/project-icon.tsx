@@ -5,7 +5,7 @@ import { projectIconInitial, ProjectIconView } from "@/components/project-icon-v
 import { queryClient } from "@/data/query-client";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useProjectIcons } from "@/projects/icons";
-import { createProjectViewKey } from "@/projects/workspace-structure";
+import { createProjectViewKey, resolveHostProjectViewKey } from "@/projects/workspace-structure";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
 import { FONT_WEIGHT } from "@/styles/theme";
@@ -25,6 +25,7 @@ export function ProjectIcon({
   const resolvedSize =
     typeof size === "number" && Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE;
 
+  const hostProjects = useSessionStore((state) => state.sessions[hostId]?.projects);
   const projectInfo = useSessionStore(
     useShallow((state) => {
       if (!hostId || !projectId) return null;
@@ -62,9 +63,13 @@ export function ProjectIcon({
   const projectViewKey = useMemo(
     () =>
       projectInfo?.projectKey
-        ? createProjectViewKey({ kind: "equivalence", projectKey: projectInfo.projectKey })
+        ? resolveHostProjectViewKey({
+            serverId: hostId,
+            project: { projectId, projectKey: projectInfo.projectKey },
+            hostProjects: hostProjects?.values() ?? [],
+          })
         : createProjectViewKey({ kind: "placement", serverId: hostId, projectId }),
-    [hostId, projectId, projectInfo?.projectKey],
+    [hostId, hostProjects, projectId, projectInfo?.projectKey],
   );
 
   const targets = useMemo(() => {

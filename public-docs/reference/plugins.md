@@ -2369,6 +2369,10 @@ const unsub = client.sidebarView.subscribe(() => {
 await client.sidebarView.toggle("agents");
 ```
 
+`useWorkspaceLabels(hostId?: string): readonly PluginWorkspaceLabel[]` from
+`@getpaseo/plugin/client` lists workspace labels with their colors for the current theme. See
+[query refs, read each row](/docs/plugins/sidebar-views#query-refs-read-each-row).
+
 ## Screens and sidebar items
 
 A screen is a full page of plugin UI. A sidebar item is a component Paseo renders in the sidebar
@@ -3074,6 +3078,23 @@ Unknown providers render Paseo's standard provider fallback.
 | `displayName` | `string`     | No       | Fallback name for the lettered placeholder. Defaults to the host project name.  |
 | `testID`      | `string`     | No       | Optional test identifier forwarded to the icon container.                       |
 
+`HostIcon` draws a host's device glyph, the one in `appearance.icon`. Host glyphs are Paseo's own
+set, not Lucide names, so draw them with this component.
+
+```tsx
+<HostIcon hostId={host.serverId} size={12} />
+<HostIcon hostId={host.serverId} color={theme.colors.foregroundMuted} />
+```
+
+| Prop     | Type     | Required | Behavior                                                                   |
+| -------- | -------- | -------- | -------------------------------------------------------------------------- |
+| `hostId` | `string` | Yes      | The host's `serverId`. An unknown host renders nothing.                    |
+| `size`   | `number` | No       | Width and height. Defaults to 16.                                          |
+| `color`  | `string` | No       | Defaults to the host's color, or `foregroundMuted` when the host has none. |
+
+`ProjectIcon` and `HostIcon` are `undefined` on an app that predates them. Check
+`typeof HostIcon === "function"` before rendering one, and draw your own fallback otherwise.
+
 ## Chat footer items {#chat-footer-items}
 
 `client.addChatFooterItem({ id, Component })` registers a per-agent component at the bottom of each interactive scrolling chat on the plugin's host and returns a cleanup function. Use it for live per-agent status, follow-up prompts, or action cards that scroll with the conversation instead of staying pinned above the composer.
@@ -3295,6 +3316,23 @@ Recreate styles when `theme` or `layout.compact` changes. `theme.fontSize` expos
 | `layout.platform`               | Platform-specific behavior | `ios`, `android`, or `web`          |
 
 Do not hardcode `#000`, `#fff`, or React Native's default text color. Primary copy uses `foreground`. Labels use `foregroundMuted`. Tighten padding when `layout.compact` is true.
+
+The theme also carries the tokens Paseo's own sidebar draws with. They are optional: an app that
+predates them leaves them `undefined`, so fall back to a required token.
+
+| Key                                      | Use it for                          | Fallback          |
+| ---------------------------------------- | ----------------------------------- | ----------------- |
+| `theme.colorScheme`                      | `"light"` or `"dark"`               | —                 |
+| `theme.colors.surfaceSidebar`            | Sidebar background                  | `surface0`        |
+| `theme.colors.surfaceSidebarHover`       | Hovered row fill                    | `surface1`        |
+| `theme.colors.surfaceSidebarSelected`    | Selected row fill                   | `surface2`        |
+| `theme.colors.foregroundExtraMuted`      | Tertiary text, such as a count      | `foregroundMuted` |
+| `theme.colors.foregroundSidebarHover`    | Tertiary text on a hovered row      | `foregroundMuted` |
+| `theme.colors.foregroundSidebarSelected` | Tertiary text on a selected row     | `foregroundMuted` |
+| `theme.colors.statusDotRunning`          | Status dot, indicator `running`     | `accent`          |
+| `theme.colors.statusDotWarning`          | Status dot, indicator `needs_input` | `statusWarning`   |
+| `theme.colors.statusDotDanger`           | Status dot, indicator `failed`      | `statusDanger`    |
+| `theme.colors.statusDotSuccess`          | Status dot, indicator `attention`   | `statusSuccess`   |
 
 Workspace and agent panels receive the same `theme`, `layout`, and optional `navigation` fields.
 
@@ -4964,6 +5002,8 @@ function PullRequestAction({ theme }: PluginSurfaceProps) {
 
 The returned API covers projects, workspaces, agents, terminals, providers, and daemon config. See the [SDK API reference](/docs/reference/sdk) for its methods. Connection lifecycle methods are intentionally absent because Paseo owns the connection.
 
+A workspace handle from `paseo.workspaces.ref()` also marks the workspace unread or read with `markUnread()` and `markRead()`, the way the default sidebar does. See [act on a ref](/docs/plugins/sidebar-views#act-on-a-ref) for errors and feature detection.
+
 To run a helper the user shouldn't see, such as a classifier or summarizer, create it as a [background agent](/docs/sdk/agents-and-workspaces#run-a-helper-as-a-background-agent) in an existing workspace.
 
 To wake or message an agent without interrupting an active turn, call `paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" })`. Without `activeTurnBehavior`, non-agent callers such as plugins default to `"interrupt"`. Older hosts without non-agent queue support reject `{ activeTurnBehavior: "queue" }` with an update-host error even when the agent is idle.
@@ -5015,13 +5055,30 @@ export function HostAgents({ theme }: Pick<PluginSurfaceProps, "theme">): ReactE
 ```
 
 `useHosts(): readonly PluginHostSummary[]` includes offline hosts and updates when hosts,
-labels, or statuses change.
+labels, statuses, or appearances change.
 
 | Summary field | Type or values                                               | Meaning                                                      |
 | ------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | `serverId`    | `string`                                                     | ID to pass to `getPaseoClient`.                              |
 | `label`       | `string`                                                     | Host's display name.                                         |
 | `status`      | `"idle"`, `"connecting"`, `"online"`, `"offline"`, `"error"` | Current app connection status. SDK calls require `"online"`. |
+| `appearance`  | `PluginHostAppearance`, or `undefined` on older apps         | How the host looks in the default sidebar. See below.        |
+
+`appearance` is resolved the way the default sidebar resolves a host badge, so a sidebar view can
+draw the same badge. It updates when the user changes the host's appearance in Settings and when
+the theme switches between light and dark.
+
+| Appearance field | Type or values                                        | Meaning                                                                                                                          |
+| ---------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `color`          | `"none"` or a `PluginIdentityColor`, such as `"teal"` | The host's color.                                                                                                                |
+| `foreground`     | `string` or `null`                                    | The color to paint the host's glyph and name in, for the current theme. `null` for `"none"`: use `theme.colors.foregroundMuted`. |
+| `tint`           | `string` or `null`                                    | A translucent ground in the host's color, for the current theme. `null` for `"none"`.                                            |
+| `icon`           | `PluginHostIconName`, such as `"laptop"` or `"cloud"` | The chosen glyph, else the one the host's machine kind suggests, else `"server"`. Draw it with [`HostIcon`](#render-an-icon).    |
+| `badgeDisplay`   | `"name"`, `"icon"` or `"hidden"`                      | The badge to show. The app's own local host defaults to `"hidden"`, every other host to `"name"`.                                |
+
+The default sidebar also hides every badge when it lists projects from one host only, and when
+the user turns host badges off in its display menu. Those are the sidebar's choices; apply your
+own.
 
 `getPaseoClient(serverId: string): PaseoApi` borrows the host's authenticated app connection.
 Call it in client entry code or callbacks; it opens no socket and does not require the plugin

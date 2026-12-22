@@ -917,6 +917,8 @@ export const ptBR: TranslationResources = {
         agentArchived: "Agente arquivado",
         agentsArchivedCount: "{{count}} agentes arquivados",
         undoArchive: "Desfazer",
+        failedToSaveClosePreference:
+          "Não foi possível salvar sua preferência de fechamento do terminal",
       },
       confirmations: {
         unsavedTitle: "Alterações não salvas",
@@ -931,6 +933,8 @@ export const ptBR: TranslationResources = {
         closeTerminalTitle: "Fechar terminal?",
         closeTerminalMessage:
           "Qualquer processo em execução neste terminal será interrompido imediatamente.",
+        rememberChoice: "Lembrar desta escolha",
+        closeAndDontAskAgain: "Fechar e não perguntar novamente",
         archiveRunningAgentTitle: "Arquivar agente em execução?",
         archiveRunningAgentMessage:
           "Este agente ainda está em execução. Arquivá-lo interromperá o agente e fechará a aba.",
@@ -1029,6 +1033,11 @@ export const ptBR: TranslationResources = {
           pending: "Fazendo commit...",
           success: "Commit concluído",
         },
+        commitAndPush: {
+          label: "Commit e push",
+          pending: "Fazendo commit e push...",
+          success: "Commit e push concluídos",
+        },
         pull: {
           label: "Pull",
           pending: "Fazendo pull...",
@@ -1043,6 +1052,24 @@ export const ptBR: TranslationResources = {
           label: "Pull e push",
           pending: "Fazendo pull e push...",
           success: "Pull e push concluídos",
+        },
+        resetToUpstream: {
+          label: "Redefinir para origin",
+          pending: "Redefinindo...",
+          success: "Redefinido para origin",
+          confirmTitle: "Redefinir para origin?",
+          confirmMessage:
+            "Esta branch e o upstream mudaram. Redefinir descarta seus commits locais e as alterações não commitadas, e deixa a branch igual ao upstream.",
+          confirm: "Redefinir",
+        },
+        forcePush: {
+          label: "Forçar push para origin",
+          pending: "Forçando push...",
+          success: "Push forçado",
+          confirmTitle: "Forçar push para origin?",
+          confirmMessage:
+            "Esta branch e o upstream mudaram. O push forçado substitui a branch upstream pelos seus commits locais e remove os commits que só ela tem. O push é recusado se o upstream mudou desde o último fetch.",
+          confirm: "Forçar push",
         },
         viewPr: "Ver PR",
         createPr: {
@@ -1100,6 +1127,8 @@ export const ptBR: TranslationResources = {
           pullUpToDate: "Pull não está disponível porque esta branch já está atualizada",
           pushNoRemote:
             "Push não está disponível aqui porque esta branch ainda não está conectada a um remoto",
+          commitAndPushNoRemote:
+            "Commit e push não está disponível aqui porque esta branch ainda não está conectada a um remoto",
           pushBehind:
             "Push ainda não está disponível porque há alterações mais recentes para trazer primeiro",
           pushNothing: "Push não está disponível porque não há nada novo para enviar",
@@ -1150,9 +1179,12 @@ export const ptBR: TranslationResources = {
         },
         toasts: {
           failedCommit: "Falha ao fazer commit",
+          failedCommitAndPush: "Falha ao fazer commit e push",
           failedPull: "Falha ao fazer pull",
           failedPush: "Falha ao fazer push",
           failedPullAndPush: "Falha ao fazer pull e push",
+          failedResetToUpstream: "Falha ao redefinir para origin",
+          failedForcePush: "Falha ao forçar push",
           failedCreatePr: "Falha ao criar PR",
           failedMergePr: "Falha ao fazer merge da PR",
           failedEnableAutoMerge: "Falha ao ativar merge automático",
@@ -1250,6 +1282,10 @@ export const ptBR: TranslationResources = {
         openIn: "Abrir workspace em {{target}}",
         openFileIn: "Abrir {{fileName}} em {{target}}",
         failedOpen: "Falha ao abrir workspace",
+        failedOpenFile: "Falha ao abrir arquivo",
+        setUp: "Configurar…",
+        setUpRemoteHost: "Configurar a abertura deste host em um editor",
+        setUpToast: "Para abrir {{host}} em um editor, defina o host SSH dele em Abrir no editor.",
       },
       pr: {
         actions: {
@@ -1368,6 +1404,7 @@ export const ptBR: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection: "Alguns rótulos selecionados não existem mais. Remova-os para continuar.",
     title: "Etiquetas",
     unlabelled: "Sem etiqueta",
     create: "Criar etiqueta",
@@ -1941,6 +1978,11 @@ export const ptBR: TranslationResources = {
     errorTitle: "Algo deu errado",
     errorDescription:
       "O servidor local falhou ao iniciar. Se isso continuar acontecendo, reporte o problema no GitHub e inclua os logs abaixo.",
+    status: {
+      connecting: "Conectando ao daemon do Paseo…",
+      loadingWorkspaces: "Carregando workspaces…",
+      opening: "Abrindo esta pasta no Paseo…",
+    },
     logs: {
       loading: "Carregando logs do daemon...",
       unavailable: "Nenhum log do daemon disponível.",
@@ -2747,6 +2789,7 @@ export const ptBR: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "Imagem",
+          video: "Vídeo",
           source: "Fonte",
         },
       },
@@ -2754,6 +2797,8 @@ export const ptBR: TranslationResources = {
       loading: "Carregando arquivo...",
       noPreview: "Nenhuma prévia disponível",
       binaryPreviewUnavailable: "Prévia binária indisponível",
+      videoPlaybackFailed:
+        "Não foi possível reproduzir este vídeo. O arquivo pode estar danificado ou o formato não ser compatível com este dispositivo.",
       tooLargeToDisplay: "Este arquivo é grande demais para exibir",
       documentUnsupported: "Arquivos {{type}} não podem ser exibidos neste dispositivo",
       failedToLoad: "Falha ao carregar arquivo",
@@ -3298,6 +3343,10 @@ export const ptBR: TranslationResources = {
         description: "Linhas mantidas no buffer do terminal integrado",
         accessibilityLabel: "Linhas do scrollback do terminal",
       },
+      confirmTerminalClose: {
+        label: "Confirmar o fechamento de terminais",
+        description: "Perguntar antes de fechar uma aba de terminal",
+      },
       autoExpandReasoning: {
         label: "Sempre expandir raciocínio",
         description:
@@ -3552,6 +3601,8 @@ export const ptBR: TranslationResources = {
         closePane: "Fechar painel",
         newTerminal: "Novo terminal",
         searchFiles: "Pesquisar arquivos",
+        historyBack: "Voltar no histórico",
+        historyForward: "Avançar no histórico",
         toggleCommandCenter: "Alternar central de comandos",
         showArchived: "Mostrar arquivados",
         showKeyboardShortcuts: "Mostrar atalhos de teclado",
@@ -3656,6 +3707,22 @@ export const ptBR: TranslationResources = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "Abrir no editor",
+        info: "Abrir no editor inicia o editor instalado neste computador. Quando o daemon roda em outra máquina, o editor chega até ele por SSH: VS Code e Cursor via Remote-SSH, Zed via uma URL ssh://.",
+        sshHost: {
+          label: "Host SSH",
+          hint: "Permite que editores deste computador abram os arquivos deste host por SSH",
+          notSet: "Não definido",
+          editLabel: "Editar o host SSH",
+          modalTitle: "Host SSH",
+          modalHint:
+            "Normalmente um alias do seu ~/.ssh/config, como my-dev-host. Deixe vazio para desativar.",
+          placeholder: "my-dev-host",
+          save: "Salvar",
+          invalid: "Use um único host SSH, sem espaços ou barras.",
         },
       },
       notFound: "Host não encontrado",

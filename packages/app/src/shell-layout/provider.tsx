@@ -15,7 +15,7 @@ import {
   useSafeAreaInsets,
   type EdgeInsets,
 } from "react-native-safe-area-context";
-import { isWeb } from "@/constants/platform";
+import { getIsVscode, isWeb } from "@/constants/platform";
 import {
   DEFAULT_SIDEBAR_WIDTH,
   usePanelStore,
@@ -319,7 +319,11 @@ export function ShellLayoutProvider({
   reconcileOverlayStore = true,
 }: ShellLayoutProviderProps) {
   const viewport = useViewportSnapshot();
-  const solved = useMemo(() => solveShellLayout(viewport, intent), [viewport, intent]);
+  const isVscode = getIsVscode();
+  const solved = useMemo(
+    () => solveShellLayout(viewport, intent, isVscode),
+    [viewport, intent, isVscode],
+  );
 
   const leading = useMemoizedLeadingRegion(solved.leading);
   const leadingPresentation: LeftSidebarPresentation = leading.placement;
@@ -641,7 +645,7 @@ function readFallbackShellLayout(): ShellLayout {
   if (cachedFallbackViewport === viewport && cachedFallbackShellLayout !== null) {
     return cachedFallbackShellLayout;
   }
-  const solved = solveShellLayout(viewport, DEFAULT_FALLBACK_INTENT);
+  const solved = solveShellLayout(viewport, DEFAULT_FALLBACK_INTENT, getIsVscode());
   const { effectiveOverlay: _effectiveOverlay, ...structural } = solved;
   cachedFallbackViewport = viewport;
   cachedFallbackShellLayout = solved;

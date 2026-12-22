@@ -136,6 +136,37 @@ paseo wait abc123 --timeout 60
 
 :::
 
+:::entry[`paseo notify <message>` — Send an agent notification {#paseo-notify}]
+Send a notification that opens the sending agent when tapped:
+
+```bash
+paseo notify "The build is ready to review"
+paseo notify "Production checks failed" --title "Maintenance bot" --urgent
+paseo notify "Please review this agent" --agent <id> --json
+```
+
+The agent ID comes from `PASEO_AGENT_ID`; `--agent` overrides it and is required
+outside a Paseo agent. The title defaults to the agent's title, or `Agent message`
+when it has none. Internal and delegated agents can notify too. Push titles and
+bodies are truncated to 220 characters; in-app notifications keep the full text.
+
+By default, the most recently active client within 180 seconds receives the
+notification. Push is also sent unless that recipient is a visible web or desktop
+client. A visible, active client focused on that agent suppresses both. Notify
+pushes show a banner even while the phone app is open.
+
+`--urgent` always sends a high-priority push and also notifies the most recently
+active client, even when it is focused on that agent. Android uses the `urgent`
+channel; iOS uses time-sensitive delivery, subject to the phone's notification
+settings.
+
+The command supports the usual `--json`, `--home`, and `--host` options. An
+`accepted` result means the daemon applied the notification policy; it does not
+confirm delivery to a phone. Paseo does not repeat or rate-limit these messages.
+The calling agent decides when to send another. This command has no MCP tool.
+
+:::
+
 :::entry[`paseo inspect <id>` — Inspect an agent {#paseo-inspect}]
 Alias: `paseo agent inspect <id>`. Prints detailed agent metadata: ID, name, provider, model, thinking option, status, archive state, mode, `cwd`, timestamps, last token usage and cost, capabilities, available modes, pending permissions, worktree, and parent agent ID.
 
