@@ -79,6 +79,7 @@ function deviceFor(capture: AudioCaptureModule): CaptureDevice {
 export function createAudioCaptureTwoWayAudio(capture: AudioCaptureModule): TwoWayAudio {
   const device = deviceFor(capture);
   const token = Symbol("audio-capture-holder");
+  const recordingListeners = new Set<(event: { data: boolean }) => void>();
 
   function addListener(
     event: "onMicrophoneData",
@@ -91,6 +92,10 @@ export function createAudioCaptureTwoWayAudio(capture: AudioCaptureModule): TwoW
   function addListener(
     event: "onAudioInterruption",
     listener: (event: { data: string }) => void,
+  ): Subscription;
+  function addListener(
+    event: "onRecordingChange",
+    listener: (event: { data: boolean }) => void,
   ): Subscription;
   function addListener(event: string, listener: (event: never) => void): Subscription {
     switch (event) {
@@ -109,6 +114,11 @@ export function createAudioCaptureTwoWayAudio(capture: AudioCaptureModule): TwoW
           device.holders.clear();
           (listener as (event: { data: string }) => void)({ data: "blocked" });
         });
+      case "onRecordingChange": {
+        const recordingListener = listener as (event: { data: boolean }) => void;
+        recordingListeners.add(recordingListener);
+        return { remove: () => void recordingListeners.delete(recordingListener) };
+      }
       default:
         throw new Error(`Unsupported audio capture event: ${event}`);
     }
@@ -142,6 +152,7 @@ export function createAudioCaptureTwoWayAudio(capture: AudioCaptureModule): TwoW
           }
         })
         .catch(() => undefined);
+      recordingListeners.forEach((listener) => listener({ data: false }));
       return false;
     },
     releaseAudioSession() {},

@@ -287,6 +287,24 @@ test("stopCapture settles only after the device has closed", async () => {
   expect(capture.isCapturing()).toBe(false);
 });
 
+test("a flushing stop delivers what the microphone picks up while it closes", async () => {
+  const capture = fakeAudioCapture({ holdStop: true });
+  const heard: number[] = [];
+  const engine = dictationEngine(capture, { onCaptureData: (pcm) => heard.push(...pcm) });
+  await engine.startCapture();
+
+  const closing = capture.nextStopBegins();
+  const stopping = engine.stopCapture({ flush: true });
+  capture.emitChunk(Uint8Array.of(1));
+  await closing;
+  capture.emitChunk(Uint8Array.of(2));
+  capture.finishStop();
+  await stopping;
+
+  expect(heard).toEqual([1, 2]);
+  expect(capture.isCapturing()).toBe(false);
+});
+
 test("a start that outlives its destroyed engine rejects only after it has closed the device", async () => {
   const capture = fakeAudioCapture({ holdStart: true, holdStop: true });
   const engine = dictationEngine(capture);
