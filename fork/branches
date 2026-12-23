@@ -71,3 +71,4 @@ origin/vscode
 # origin/feat/plugin-session-open-labels
 # origin/fix/timeline-fetch-missing-cwd
 # origin/stored-agent-busy-status
+origin/fix/dictation-tail
