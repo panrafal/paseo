@@ -1,4 +1,6 @@
 import type { ActiveScopes } from "@/actions";
+import { setNativeHistoryCommands } from "@/native/history-shortcuts";
+import { buildNativeHistoryCommands } from "../../native-history-shortcuts";
 import { resolveModifiers, type KeyCombo } from "../../shortcut-string";
 import { focusSurfaces } from "../focus-surfaces";
 import { evaluateWhen } from "../when";
@@ -115,15 +117,28 @@ export function createHardwareKeyboardSource(source: HardwareKeySource) {
     },
     attach(handlers: KeyboardSourceHandlers): () => void {
       const updateKeys = () => source.setOverlayKeys(overlays.getKeys());
-      updateClaims = () =>
+      updateClaims = () => {
+        const commandCenterOpen = handlers.commandCenterOpen();
+        const activeScopes = handlers.activeScopes();
         source.setClaimedShortcuts(
-          claimedShortcuts(
-            source.claimPolicy,
-            policy,
-            handlers.commandCenterOpen(),
-            handlers.activeScopes(),
-          ),
+          claimedShortcuts(source.claimPolicy, policy, commandCenterOpen, activeScopes),
         );
+        setNativeHistoryCommands(
+          policy?.enabled
+            ? buildNativeHistoryCommands(
+                policy.bindings,
+                policy.chordState,
+                {
+                  isMac: policy.isMac,
+                  usesDesktopBindings: policy.usesDesktopBindings,
+                  commandCenterOpen,
+                  focusScope: focusSurfaces.resolve(commandCenterOpen),
+                },
+                activeScopes,
+              )
+            : [],
+        );
+      };
       updateKeys();
       updateClaims();
       const unsubscribeOverlays = overlays.subscribe(updateKeys);
@@ -151,6 +166,7 @@ export function createHardwareKeyboardSource(source: HardwareKeySource) {
         updateClaims = () => {};
         source.setOverlayKeys([]);
         source.setClaimedShortcuts([]);
+        setNativeHistoryCommands([]);
       };
     },
   };

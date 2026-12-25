@@ -3652,6 +3652,8 @@ export const es: TranslationResources = {
         closePane: "Cerrar panel",
         newTerminal: "Nueva terminal",
         searchFiles: "Buscar archivos",
+        historyBack: "Atrás en el historial",
+        historyForward: "Adelante en el historial",
         toggleCommandCenter: "Alternar centro de comando",
         showArchived: "Mostrar archivados",
         showKeyboardShortcuts: "Mostrar atajos de teclado",
