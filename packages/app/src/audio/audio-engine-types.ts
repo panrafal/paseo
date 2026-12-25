@@ -11,12 +11,23 @@ export interface AudioPlaybackSource {
   type: string;
 }
 
+export interface StopCaptureOptions {
+  /** Deliver everything spoken before the call instead of dropping what is still on its way. */
+  flush?: boolean;
+}
+
+/**
+ * How long a flushing stop keeps the microphone open. A spoken word reaches us only once the
+ * device's latency has passed and the platform has filled its buffer (128 ms on iOS).
+ */
+export const CAPTURE_TAIL_MS = 300;
+
 export interface AudioEngine {
   initialize(): Promise<void>;
   destroy(): Promise<void>;
 
   startCapture(): Promise<void>;
-  stopCapture(): Promise<void>;
+  stopCapture(options?: StopCaptureOptions): Promise<void>;
   toggleMute(): boolean;
   isMuted(): boolean;
 

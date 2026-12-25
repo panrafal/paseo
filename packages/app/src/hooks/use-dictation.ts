@@ -282,6 +282,10 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
       onErrorRef.current?.(err);
     },
     onInterruption: () => {
+      // Confirmed already, and only the last audio was still coming in: transcribe what we have.
+      if (isProcessingRef.current) {
+        return;
+      }
       try {
         senderRef.current?.cancel();
       } catch {
@@ -425,7 +429,7 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
     const attemptId = attemptGuardRef.current.next();
 
     try {
-      await audio.stop();
+      await audio.stop({ flush: true });
       attemptGuardRef.current.assertCurrent(attemptId);
 
       setStatus({ kind: "uploading" });

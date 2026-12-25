@@ -1,4 +1,4 @@
-import { AudioCaptureStartError } from "@/audio";
+import { AudioCaptureStartError, CAPTURE_TAIL_MS, type StopCaptureOptions } from "@/audio";
 import { resampleToPcm16 } from "@/audio/pcm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parsePcm16Wav } from "@/utils/pcm16-wav";
@@ -417,6 +417,19 @@ export function useDictationAudioSource(config: DictationAudioSourceConfig): Dic
     };
   }, [decodeAudioData, emitPcmSegments]);
 
+  const stopCapture = useCallback(
+    async (options?: StopCaptureOptions) => {
+      const { stream } = refs.current;
+      if (options?.flush && refs.current.started) {
+        await new Promise<void>((resolve) => setTimeout(resolve, CAPTURE_TAIL_MS));
+        // Cancelled or unmounted meanwhile: that stop already takes the capture down.
+        if (!refs.current.started || refs.current.stream !== stream) return;
+      }
+      await stop();
+    },
+    [stop],
+  );
+
   useEffect(() => {
     return () => {
       void stop().catch((err) => {
@@ -428,10 +441,10 @@ export function useDictationAudioSource(config: DictationAudioSourceConfig): Dic
   return useMemo(
     () => ({
       start,
-      stop,
+      stop: stopCapture,
       volume,
       isPaused: false,
     }),
-    [start, stop, volume],
+    [start, stopCapture, volume],
   );
 }

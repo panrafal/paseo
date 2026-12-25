@@ -10,7 +10,9 @@ function pcm16(value: number): Buffer {
   return Buffer.from(samples.buffer);
 }
 
-function createEngine(onDecode = () => {}): SherpaOfflineRecognizerEngine {
+function createEngine(
+  onDecode: (stream: { samples: Float32Array }) => void = () => {},
+): SherpaOfflineRecognizerEngine {
   class OfflineRecognizer {
     createStream() {
       return {
@@ -69,6 +71,28 @@ describe("SherpaParakeetRealtimeTranscriptionSession", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("decodes a segment with a second of silence after it", async () => {
+    const decoded: Float32Array[] = [];
+    const engine = createEngine((stream) => decoded.push(stream.samples));
+    const session = new SherpaParakeetRealtimeTranscriptionSession({
+      engine,
+      minDecodeIntervalMs: Number.MAX_SAFE_INTEGER,
+    });
+    const final = Promise.withResolvers<void>();
+    session.on("transcript", ({ isFinal }) => {
+      if (isFinal) final.resolve();
+    });
+    await session.connect();
+    session.appendPcm16(pcm16(24000));
+    session.commit();
+    await final.promise;
+
+    expect(decoded).toHaveLength(1);
+    expect(decoded[0]).toHaveLength(1 + engine.sampleRate);
+    expect(decoded[0][0]).toBeGreaterThan(0.4);
+    expect(decoded[0].subarray(1).every((sample) => sample === 0)).toBe(true);
   });
 
   it("discards a partial decode that finishes after commit", async () => {

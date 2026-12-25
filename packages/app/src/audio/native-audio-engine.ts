@@ -5,10 +5,14 @@ import type {
   AudioPlaybackSource,
 } from "./audio-engine-types";
 
-import { microphonePermissionDenied } from "./audio-engine-types";
+import { CAPTURE_TAIL_MS, microphonePermissionDenied } from "./audio-engine-types";
 import { createNativeEngineLease, type NativeEngineLease } from "./native-engine-lease";
 import { createPlaybackQueue } from "./playback";
 import { playPcm16 } from "./pcm";
+
+// Every native stop reports back, so this only bounds a report that never comes. React Native can
+// run a timer ahead of events that have waited less than 5 s; a shorter wait could cut audio off.
+const RECORDING_STOPPED_TIMEOUT_MS = 5_000;
 
 interface NativeSubscription {
   remove(): void;
@@ -41,6 +45,11 @@ export interface TwoWayAudioModule {
   addExpoTwoWayAudioEventListener(
     event: "onAudioInterruption",
     listener: (event: { data: string }) => void,
+  ): NativeSubscription;
+  /** Sent after `toggleRecording(false)`, behind all the microphone data captured before it. */
+  addExpoTwoWayAudioEventListener(
+    event: "onRecordingChange",
+    listener: (event: { data: boolean }) => void,
   ): NativeSubscription;
 }
 
@@ -89,6 +98,13 @@ export function createNativeAudioEngine(
     destroyed: false,
   };
 
+  // Identifies the running capture, so a flush can tell that it was stopped or replaced meanwhile.
+  let captureId = 0;
+  function setCaptureActive(active: boolean): void {
+    refs.captureActive = active;
+    captureId += 1;
+  }
+
   const microphoneSubscription = native.addExpoTwoWayAudioEventListener(
     "onMicrophoneData",
     (event: { data: Uint8Array }) => {
@@ -122,7 +138,7 @@ export function createNativeAudioEngine(
         return;
       }
       const wasCaptureActive = refs.captureActive;
-      refs.captureActive = false;
+      setCaptureActive(false);
       refs.muted = false;
       callbacks.onVolumeLevel(0);
       if (wasCaptureActive) {
@@ -169,6 +185,42 @@ export function createNativeAudioEngine(
     }
     // The wrapper no-ops on binaries whose native module predates this function.
     native.releaseAudioSession();
+  }
+
+  /**
+   * Stop the microphone and wait for the audio it already captured. Microphone data reaches JS as
+   * low-priority events that the tap on "send" overtakes, so with a busy JS thread seconds of
+   * speech can still be queued when the stop is requested.
+   */
+  async function flushCapture(): Promise<void> {
+    const flushedId = captureId;
+    await new Promise<void>((resolve) => setTimeout(resolve, CAPTURE_TAIL_MS));
+    if (captureId !== flushedId) return;
+
+    let subscription: NativeSubscription | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const stopped = new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, RECORDING_STOPPED_TIMEOUT_MS);
+      subscription = native.addExpoTwoWayAudioEventListener("onRecordingChange", (event) => {
+        if (!event.data) resolve();
+      });
+    });
+    try {
+      await native.toggleRecording(false);
+      await stopped;
+    } finally {
+      clearTimeout(timeout);
+      subscription?.remove();
+      if (captureId === flushedId) endCapture();
+    }
+  }
+
+  function endCapture(): void {
+    setCaptureActive(false);
+    refs.muted = false;
+    callbacks.onVolumeLevel(0);
+    callbacks.onCaptureAvailabilityChange?.(true);
+    releaseSessionIfIdle();
   }
 
   async function ensureMicrophonePermission(): Promise<void> {
@@ -220,7 +272,7 @@ export function createNativeAudioEngine(
       try {
         playback.destroy();
         if (refs.captureActive) {
-          refs.captureActive = false;
+          setCaptureActive(false);
           await native.toggleRecording(false);
         }
         refs.muted = false;
@@ -260,12 +312,16 @@ export function createNativeAudioEngine(
       if (!isRecording) {
         throw new Error("Microphone capture could not start.");
       }
-      refs.captureActive = true;
+      setCaptureActive(true);
     },
 
-    async stopCapture() {
+    async stopCapture(stopOptions) {
+      if (stopOptions?.flush && refs.captureActive) {
+        await flushCapture();
+        return;
+      }
       const wasCaptureActive = refs.captureActive;
-      refs.captureActive = false;
+      setCaptureActive(false);
       refs.muted = false;
       callbacks.onVolumeLevel(0);
       callbacks.onCaptureAvailabilityChange?.(true);
