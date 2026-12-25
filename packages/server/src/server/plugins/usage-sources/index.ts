@@ -44,6 +44,8 @@ export interface UsageSource {
   refresh?: "automatic" | "manual";
   /** Per-source cache TTL for automatic fetches, in milliseconds; absent uses the registry default. */
   cacheTtlMs?: number;
+  /** How long an agent's observation stands in for a fetch, forced ones included, in milliseconds. */
+  observationTtlMs?: number;
   discover(scope: UsageScope): Promise<unknown>;
   fetch(input: unknown): Promise<unknown>;
 }
@@ -167,6 +169,8 @@ const ERROR_RETRY_MS = 30_000;
 // promoting to a user-visible error.
 const TRANSIENT_BACKOFF_GRACE_MS = 30 * 60_000;
 
+type AvailableUsageReport = Extract<UsageReport, { status: "available" }>;
+
 interface BackoffState {
   startedAt: number;
   retryAt: number;
@@ -187,7 +191,8 @@ export type TargetUsageReport =
 /**
  * Groups discovered logins by account and caches their usage for five minutes (failures for
  * less, or until the `retryAt` the source gave). Usage an agent observes while working is merged
- * into the cached report of its account and announced to subscribers; it never fetches. A manual
+ * into the cached report of its account and announced to subscribers; it never fetches. For a
+ * source with `observationTtlMs` it also replaces fetching for that long. A manual
  * source is fetched only by `forceRefresh`, and its result answers every other request until the
  * next one.
  */
@@ -217,6 +222,8 @@ export class UsageSourceRegistry {
     { at: number; staleAt: number; entry: UsageReportEntry }
   >();
   private readonly successful = new Map<string, NonNullable<UsageReportEntry["lastSuccessful"]>>();
+  /** Latest observation per report ID, for sources with `observationTtlMs`. */
+  private readonly observed = new Map<string, { at: number; report: AvailableUsageReport }>();
   private readonly pending = new Map<string, Promise<UsageReportEntry>>();
   private readonly failures = new Map<string, number>();
   private readonly backoff = new Map<string, BackoffState>();
@@ -256,6 +263,7 @@ export class UsageSourceRegistry {
     deletePrefixed(this.known, prefix);
     deletePrefixed(this.cache, prefix);
     deletePrefixed(this.successful, prefix);
+    deletePrefixed(this.observed, prefix);
     deletePrefixed(this.pending, prefix);
     deletePrefixed(this.failures, prefix);
     deletePrefixed(this.backoff, prefix);
@@ -327,6 +335,7 @@ export class UsageSourceRegistry {
       this.invalidateDiscovery(source.id);
       deletePrefixed(this.cache, prefix);
       deletePrefixed(this.successful, prefix);
+      deletePrefixed(this.observed, prefix);
       deletePrefixed(this.pending, prefix);
       deletePrefixed(this.failures, prefix);
       deletePrefixed(this.backoff, prefix);
@@ -359,20 +368,83 @@ export class UsageSourceRegistry {
    * fetches them. An observation carries data only: it never fetches, so an agent's work never
    * spends the vendor's rate limit. With no successful report to merge into, it changes nothing.
    * With no app listening, only reports a client already listed take the observation.
+   *
+   * A source with `observationTtlMs` keeps every observation instead, listed or not, because it
+   * decides whether the next request fetches.
    */
   async observeUsage(agentId: string, observation: UsageObservation): Promise<void> {
-    if (!observationHasData(observation) || !this.hasMergeableCache(observation.sourceId)) return;
+    if (!observationHasData(observation)) return;
+    const replacesFetch = this.sources.get(observation.sourceId)?.observationTtlMs !== undefined;
+    if (!replacesFetch && !this.hasMergeableCache(observation.sourceId)) return;
     const reports =
-      this.listeners.size > 0 || this.byTarget.size > 0
+      replacesFetch || this.listeners.size > 0 || this.byTarget.size > 0
         ? await this.observedReports(agentId, observation.sourceId)
         : (this.byAgent.get(agentId)?.reports ?? new Map<string, KnownReport>());
     for (const [id, report] of reports) {
       if (
         report.source.id === observation.sourceId &&
         this.sources.get(report.source.id) === report.source
-      )
-        this.mergeObservation(id, observation);
+      ) {
+        if (report.source.observationTtlMs === undefined) this.mergeObservation(id, observation);
+        else this.recordObservation(id, observation, report.source.observationTtlMs);
+      }
     }
+  }
+
+  private recordObservation(id: string, observation: UsageObservation, ttlMs: number): void {
+    const now = this.now();
+    const at = new Date(now).toISOString();
+    const report = reportFromObservation(this.latestReport(id), observation, now);
+    this.observed.set(id, { at: now, report });
+    let updated: UsageReportEntry | undefined;
+    for (const [cacheKey, cached] of this.cache) {
+      if (cached.entry.id !== id) continue;
+      updated = observedEntry(cached.entry, at, report);
+      this.cache.set(cacheKey, { at: now, staleAt: now + ttlMs, entry: updated });
+      this.successful.set(cacheKey, { fetchedAt: at, report });
+      this.failures.delete(cacheKey);
+      this.backoff.delete(cacheKey);
+      this.clearBackoffTimer(cacheKey);
+    }
+    if (updated) this.announce(updated);
+  }
+
+  /** The newest successful report of an account, fetched or observed. */
+  private latestReport(id: string): AvailableUsageReport | undefined {
+    const observed = this.observed.get(id);
+    let latest = observed && { at: observed.at, report: observed.report };
+    for (const [cacheKey, cached] of this.cache) {
+      if (cached.entry.id !== id) continue;
+      const successful = this.successful.get(cacheKey);
+      if (!successful) continue;
+      const at = Date.parse(successful.fetchedAt);
+      if (!latest || at >= latest.at) latest = { at, report: successful.report };
+    }
+    return latest?.report;
+  }
+
+  /** The entry an observation recent enough to stand in for a fetch answers with. */
+  private answerFromObservation(
+    id: string,
+    known: KnownReport,
+    cacheKey: string,
+  ): UsageReportEntry | null {
+    const ttlMs = known.source.observationTtlMs;
+    const observed = this.observed.get(id);
+    if (ttlMs === undefined || !observed || this.now() >= observed.at + ttlMs) return null;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.at >= observed.at && cached.entry.report.status === "available")
+      return cached.entry;
+    const at = new Date(observed.at).toISOString();
+    const entry = observedEntry(this.notFetched(id, known), at, observed.report);
+    if (
+      this.sources.get(known.source.id) === known.source &&
+      this.activeCacheKeys().has(cacheKey)
+    ) {
+      this.cache.set(cacheKey, { at: observed.at, staleAt: observed.at + ttlMs, entry });
+      this.successful.set(cacheKey, { fetchedAt: at, report: observed.report });
+    }
+    return entry;
   }
 
   private hasMergeableCache(sourceId: string): boolean {
@@ -1444,6 +1516,8 @@ export class UsageSourceRegistry {
     discoveredReports?: ReadonlyMap<string, UsageReport>,
   ): Promise<UsageReportEntry> {
     const cacheKey = resultKey(id, known);
+    const observed = this.answerFromObservation(id, known, cacheKey);
+    if (observed) return Promise.resolve(observed);
     const cached = this.cache.get(cacheKey);
     if (!forceRefresh && cached && this.now() < cached.staleAt)
       return Promise.resolve(cached.entry);
@@ -1829,6 +1903,56 @@ function mergeObservedReport(
     windows,
     ...(balances !== undefined ? { balances } : {}),
   };
+}
+
+/**
+ * A report made from an observation. The observation may name only some of the account's limits, so
+ * the others keep the values of the report before it, except windows that have reset since: their
+ * old percentage is known to be wrong.
+ */
+function reportFromObservation(
+  previous: AvailableUsageReport | undefined,
+  observation: UsageObservation,
+  now: number,
+): AvailableUsageReport {
+  const observed = observation.windows.filter((window) => window.usedPct != null);
+  const kept = (previous?.windows ?? []).filter(
+    (window) =>
+      !observed.some((candidate) => candidate.id === window.id) &&
+      !(window.resetsAt && Date.parse(window.resetsAt) <= now),
+  );
+  // Shortest window first, as sources list them; the sort keeps the order of equal lengths.
+  const windows = [...observed, ...kept].sort(
+    (a, b) => (a.durationSeconds ?? Infinity) - (b.durationSeconds ?? Infinity),
+  );
+  const balances = [
+    ...(previous?.balances ?? []).filter(
+      (balance) => !observation.balances?.some((candidate) => candidate.id === balance.id),
+    ),
+    ...(observation.balances ?? []),
+  ];
+  const { observedAt: _observedAt, ...rest } = previous ?? { status: "available" as const };
+  const planLabel = observation.planLabel ?? previous?.planLabel;
+  return {
+    ...rest,
+    ...(planLabel !== undefined ? { planLabel } : {}),
+    windows,
+    ...(balances.length > 0 ? { balances } : {}),
+  };
+}
+
+function observedEntry(
+  entry: UsageReportEntry,
+  at: string,
+  report: AvailableUsageReport,
+): UsageReportEntry {
+  const {
+    refreshDeferred: _refreshDeferred,
+    loginErrors: _loginErrors,
+    lastSuccessful: _lastSuccessful,
+    ...base
+  } = entry;
+  return { ...base, fetchedAt: at, successfulAt: at, report };
 }
 
 // Inputs are opaque JSON locators. Canonical equality deduplicates discovery across scopes.

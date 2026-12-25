@@ -1208,6 +1208,7 @@ export class PluginService {
           icon: source.icon,
           refresh: source.refresh,
           cacheTtlMs: source.cacheTtlMs,
+          observationTtlMs: source.observationTtlMs,
           provider: ownsProviderLaunch ? source.provider : undefined,
           providers: source.providers ?? (source.provider ? [source.provider] : undefined),
           locatorEnvKeys: source.locatorEnvKeys,

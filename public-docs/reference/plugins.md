@@ -727,8 +727,7 @@ Built-in session routes:
 
 | Source                 | Session                                       | Login store                                                                                                                                                    |
 | ---------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude                 | `claude`                                      | `CLAUDE_CONFIG_DIR`, or the default; on macOS, the directory's Keychain entry takes precedence                                                                 |
-| Claude                 | `pi`, `omp` with `anthropic/…` model          | That harness's Anthropic login store                                                                                                                           |
+| Claude                 | `claude`                                      | `CLAUDE_CONFIG_DIR`, or the default; read by Claude Code itself                                                                                                |
 | Codex                  | `codex`                                       | `CODEX_HOME/auth.json`, or the default; without that file, the keyring login, through `codex app-server`                                                       |
 | Codex                  | `pi`, `opencode`, `omp` with `openai/…` model | That harness's OpenAI login store                                                                                                                              |
 | Cursor                 | `cursor`                                      | cursor-agent's `auth.json` for that session's `XDG_CONFIG_HOME`, `APPDATA`, or home directory; on macOS, the Keychain unless `AGENT_CLI_CREDENTIAL_STORE=file` |
@@ -829,10 +828,11 @@ export default function contribute(server: PluginServerContext) {
 }
 ```
 
-Built-in Claude discovery prefers the macOS Keychain login and uses the Claude Code credential
-file only when Keychain is empty. `CLAUDE_CONFIG_DIR` selects that file's directory. Fresh tokens
-use the OAuth profile's account and organization IDs; expired or rejected profiles use a locator
-hash. Codex prefers Codex CLI, OpenCode, Pi, then OMP and groups by the ChatGPT account ID from stored
+Built-in Claude usage never reads Claude Code's credentials or calls Anthropic with them. The account
+comes from Claude Code's `.claude.json`, in `CLAUDE_CONFIG_DIR` or the home directory. Usage comes
+from the Claude agents Paseo runs, which report it as they work. When none has for an hour, Paseo
+asks Claude Code through the Agent SDK, without sending a prompt. Within that hour Refresh shows the
+agents' latest report. Anthropic logins of Pi are not listed. Codex prefers Codex CLI, OpenCode, Pi, then OMP and groups by the ChatGPT account ID from stored
 metadata or JWT claims. Pi and OMP logins remain discoverable when expired. OMP requires
 `node:sqlite`.
 
@@ -840,6 +840,8 @@ metadata or JWT claims. Pi and OMP logins remain discoverable when expired. OMP 
 the defaults and revisits the agents whose usage Paseo has already queried. A request with report
 IDs fetches known reports using their existing discovery inputs. Reports are cached for five minutes
 by default; automatic sources can set `cacheTtlMs` to choose a different cache window.
+Built-in providers can also report usage as their agents work. A source can set `observationTtlMs` to
+let such a report replace fetching for that long, explicit refreshes included.
 Set `forceRefresh` to bypass that cache. Entries carry `id`, `account.label`, and `fetchedAt`.
 Failed accounts also carry optional
 `loginErrors` entries with `harness` and each login's failed `report`. Clients gate the feature
