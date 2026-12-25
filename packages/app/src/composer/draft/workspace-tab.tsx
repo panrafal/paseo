@@ -45,6 +45,7 @@ import type { WorkspaceRef } from "@/workspace/ref";
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
 import { draftCreationKey } from "@/composer/draft/creation-key";
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 
 interface AutoSubmitConfig {
   provider: string;
@@ -409,7 +410,7 @@ export function WorkspaceDraftComposer({
   );
   const handleOpenWorkspaceAttachment = useCallback(
     (attachment: WorkspaceComposerAttachment) => {
-      if (attachment.kind !== "review") {
+      if (!getWorkspaceSurfaceConfig().showFileExplorer || attachment.kind !== "review") {
         return;
       }
       openWorkspaceChanges({

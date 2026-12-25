@@ -20,6 +20,7 @@ const WORKSPACE_ID = "ws-1";
 /** The visibility of a session holding these agents, indexed as the store would. */
 function deriveFor(input: {
   workspaceId: string;
+  workspaceDirectory?: string;
   sessionAgents: Map<string, Agent>;
   agentDetails?: Map<string, Agent>;
 }) {
@@ -31,6 +32,7 @@ function deriveFor(input: {
   });
   return deriveWorkspaceAgentVisibility({
     workspaceId: input.workspaceId,
+    workspaceDirectory: input.workspaceDirectory,
     session: {
       agents: input.sessionAgents,
       agentDetails: input.agentDetails ?? new Map(),
@@ -555,6 +557,41 @@ describe("workspace agent visibility", () => {
 
     expect(result.activeAgentIds).toEqual(new Set<string>());
     expect(foreignAmong(result.foreignAgentIds, sessionAgents.keys())).toEqual(new Set<string>());
+  });
+
+  it("falls back to cwd for legacy agents without a workspaceId", () => {
+    const sessionAgents = new Map<string, Agent>([
+      ["legacy-agent", makeAgent({ id: "legacy-agent", cwd: "/repo/worktree/" })],
+    ]);
+
+    const result = deriveFor({
+      sessionAgents,
+      workspaceId: "ws-1",
+      workspaceDirectory: "/repo/worktree",
+    });
+
+    expect(result.activeAgentIds).toEqual(new Set(["legacy-agent"]));
+    expect(result.autoOpenAgentIds).toEqual(new Set(["legacy-agent"]));
+    expect(foreignAmong(result.foreignAgentIds, sessionAgents.keys())).toEqual(new Set<string>());
+  });
+
+  it("keeps workspaceId authoritative over cwd fallback", () => {
+    const sessionAgents = new Map<string, Agent>([
+      [
+        "other-ws-agent",
+        makeAgent({ id: "other-ws-agent", cwd: "/repo/worktree", workspaceId: "ws-2" }),
+      ],
+    ]);
+
+    const result = deriveFor({
+      sessionAgents,
+      workspaceId: "ws-1",
+      workspaceDirectory: "/repo/worktree",
+    });
+
+    expect(result.activeAgentIds).toEqual(new Set<string>());
+    expect(result.autoOpenAgentIds).toEqual(new Set<string>());
+    expect(foreignAmong(result.foreignAgentIds, sessionAgents.keys())).toEqual(new Set(["other-ws-agent"]));
   });
 
   it("builds the tab reconciliation snapshot without callers unpacking agent visibility", () => {

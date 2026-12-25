@@ -31,6 +31,11 @@ function makeNativeEvent(
 }
 
 describe("isCompactViewportWidth", () => {
+  it("uses wide layout inside VS Code even below the compact threshold", () => {
+    expect(isCompactViewportWidth(390, true)).toBe(false);
+    expect(isCompactViewportWidth(600, true)).toBe(false);
+  });
+
   it("uses the 600pt boundary consistently", () => {
     expect(COMPACT_VIEWPORT_MAX_WIDTH).toBe(600);
     expect(isCompactViewportWidth(390)).toBe(true);

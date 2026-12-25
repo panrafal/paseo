@@ -1,3 +1,4 @@
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import PanelRight from "lucide-react-native/icons/panel-right";
@@ -69,18 +70,29 @@ function WorkspaceExplorerToggle({
 export function useWorkspaceExplorerControls() {
   const { serverId, workspaceId, key: workspaceKey } = useWorkspaceRef();
   const { commands } = useWorkspaceScreenModel();
+  const enabled = getWorkspaceSurfaceConfig().showFileExplorer;
   const { t } = useTranslation();
   const compact = useIsCompactFormFactor();
   const focusMode = useDesktopFocusMode();
   const expanded = useIsExplorerSidebarOpen({ isCompact: compact, workspaceKey });
   const hasWorkspace = useWorkspaceDirectory(serverId, workspaceId) !== null;
   const hasLeadingWindowControls = useHasWindowChromeObstruction("top-left");
-  const inDesktopTitlebar = hasLeadingWindowControls && hasWorkspace && !compact && !focusMode;
+  const inDesktopTitlebar = enabled && hasLeadingWindowControls && hasWorkspace && !compact && !focusMode;
   const onToggle = useCallback(() => {
     commands.explorer.toggle({ isCompact: compact });
   }, [commands, compact]);
 
   return useMemo(() => {
+    if (!enabled) {
+      return {
+        inDesktopTitlebar,
+        headerAction: null,
+        compactAction: null,
+        dockAction: null,
+        titlebarAction: null,
+      };
+    }
+
     const props = {
       label: expanded
         ? t("workspace.tabs.explorerSidebar.close")
@@ -138,7 +150,7 @@ export function useWorkspaceExplorerControls() {
       ) : null,
       titlebarAction: null,
     };
-  }, [compact, expanded, inDesktopTitlebar, onToggle, t]);
+  }, [compact, enabled, expanded, inDesktopTitlebar, onToggle, t]);
 }
 
 const styles = StyleSheet.create((theme) => ({
