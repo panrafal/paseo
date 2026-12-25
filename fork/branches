@@ -72,3 +72,4 @@ origin/vscode
 # origin/fix/timeline-fetch-missing-cwd
 # origin/stored-agent-busy-status
 origin/fix/dictation-tail
+origin/fix/claude-usage-passive
