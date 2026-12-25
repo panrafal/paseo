@@ -10,6 +10,7 @@ import { TestAgentStorage as AgentStorage } from "../../../test-utils/agent-stor
 import { ProviderSnapshotManager } from "../../provider-snapshot-manager.js";
 import { OpenCodeBridge } from "./bridge.js";
 import { ScheduleService } from "../../../schedule/service.js";
+import { ScheduleStore } from "../../../schedule/store.js";
 import { createTestProjectConfigStore } from "../../../../test-utils/project-config-store.js";
 import { createWorkspaceScriptsService } from "../../../session/workspace-scripts/workspace-scripts-service.js";
 import { WorkspaceScriptRuntimeStore } from "../../../workspace-script-runtime-store.js";
@@ -27,7 +28,8 @@ test("bridge preserves tool failure messages and classifies invalid requests as 
     throw new Error("Unexpected workspace or agent creation");
   };
   const scheduleService = new ScheduleService({
-    paseoHome,
+    store: new ScheduleStore(path.join(paseoHome, "schedules"), logger),
+    workspaceLabels: { resolveNames: unused, assignLabels: unused },
     logger,
     agentManager,
     agentStorage,
