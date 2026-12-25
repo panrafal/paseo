@@ -17,6 +17,7 @@ import { queryClient } from "@/data/query-client";
 import { buildTerminalsQueryKey } from "@/screens/workspace/terminals/state";
 import { showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { getIsElectron } from "@/constants/platform";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectory, useWorkspaceFields } from "@/stores/session-store-hooks";
 import { openWorkspaceExplorerDirectory } from "@/file-explorer/workspace-tree";
@@ -162,6 +163,7 @@ function TerminalPanel() {
       onOpenFileExplorer={handleOpenFileExplorer}
       onOpenPath={handleOpenPath}
       onOpenBrowserUrl={handleOpenBrowserUrl}
+      onOpenUrlInBrowserTab={getIsElectron() ? handleOpenBrowserUrl : undefined}
     />
   );
 }
