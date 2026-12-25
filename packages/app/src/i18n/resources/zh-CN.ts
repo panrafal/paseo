@@ -1022,6 +1022,11 @@ export const zhCN: TranslationResources = {
           pending: "正在提交...",
           success: "已提交",
         },
+        commitAndPush: {
+          label: "提交并推送",
+          pending: "正在 提交并推送...",
+          success: "已 提交并推送",
+        },
         pull: {
           label: "拉取",
           pending: "正在拉取...",
@@ -1036,6 +1041,24 @@ export const zhCN: TranslationResources = {
           label: "拉取并推送",
           pending: "正在拉取并推送...",
           success: "已拉取并推送",
+        },
+        resetToUpstream: {
+          label: "重置到 origin",
+          pending: "正在重置...",
+          success: "已重置到 origin",
+          confirmTitle: "重置到 origin？",
+          confirmMessage:
+            "此分支和其 上游 都有变更。重置会丢弃你的本地 提交 和所有未 提交 的变更，并使此分支与 上游 一致。",
+          confirm: "重置",
+        },
+        forcePush: {
+          label: "强制推送 到 origin",
+          pending: "正在强制推送...",
+          success: "已强制推送",
+          confirmTitle: "强制推送 到 origin？",
+          confirmMessage:
+            "此分支和其 上游 都有变更。强制推送 会用你的本地 提交 替换 上游 分支，并移除只存在于 上游 的 提交。如果 上游 在上次 获取 后有变化，推送会被拒绝。",
+          confirm: "强制推送",
         },
         viewPr: "查看 PR",
         createPr: {
@@ -1089,6 +1112,7 @@ export const zhCN: TranslationResources = {
           pullDirty: "有本地变更时无法拉取，请先提交或贮藏（stash）",
           pullUpToDate: "无法拉取，因为此分支已是最新",
           pushNoRemote: "此处无法推送，因为此分支尚未连接到远程仓库",
+          commitAndPushNoRemote: "此处无法提交并推送，因为此分支尚未连接到远程仓库",
           pushBehind: "暂时无法推送，因为需要先拉取更新的变更",
           pushNothing: "无法推送，因为没有新的内容可发送",
           pushUpstreamGone: "无法推送，因为此分支跟踪的分支已不存在",
@@ -1119,9 +1143,12 @@ export const zhCN: TranslationResources = {
         },
         toasts: {
           failedCommit: "提交失败",
+          failedCommitAndPush: "提交并推送失败",
           failedPull: "拉取失败",
           failedPush: "推送失败",
           failedPullAndPush: "拉取并推送失败",
+          failedResetToUpstream: "重置到 origin 失败",
+          failedForcePush: "强制推送失败",
           failedCreatePr: "创建 PR 失败",
           failedMergePr: "合并 PR 失败",
           failedEnableAutoMerge: "启用自动合并失败",

@@ -3121,6 +3121,15 @@ export const CheckoutPullRequestSchema = z.object({
 export const CheckoutPushRequestSchema = z.object({
   type: z.literal("checkout_push_request"),
   cwd: z.string(),
+  // Push with --force-with-lease. A daemon without the checkoutDivergedSync feature ignores it and
+  // pushes normally.
+  forceWithLease: z.boolean().optional(),
+  requestId: z.string(),
+});
+
+export const CheckoutResetToUpstreamRequestSchema = z.object({
+  type: z.literal("checkout.reset_to_upstream.request"),
+  cwd: z.string(),
   requestId: z.string(),
 });
 
@@ -4432,6 +4441,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutPushRequestSchema,
   CheckoutRefreshRequestSchema,
   CheckoutDiscardChangesRequestSchema,
+  CheckoutResetToUpstreamRequestSchema,
   CheckoutPrCreateRequestSchema,
   CheckoutPrMergeRequestSchema,
   CheckoutForgeSetAutoMergeRequestSchema,
@@ -5044,6 +5054,9 @@ export const ServerInfoStatusPayloadSchema = z
         // The host keeps its password and access control apart, so an owner can turn access
         // control on or off while a password is set. Older hosts hold it on.
         independentHostPassword: z.boolean().optional(),
+        // COMPAT(checkoutDivergedSync): added in v0.19.0, remove gate after 2027-06-03.
+        // Older daemons have no reset-to-upstream RPC and ignore forceWithLease on push.
+        checkoutDivergedSync: z.boolean().optional(),
       })
       .optional(),
   })
@@ -7218,6 +7231,16 @@ export const CheckoutDiscardChangesResponseSchema = z.object({
   }),
 });
 
+export const CheckoutResetToUpstreamResponseSchema = z.object({
+  type: z.literal("checkout.reset_to_upstream.response"),
+  payload: z.object({
+    cwd: z.string(),
+    success: z.boolean(),
+    error: CheckoutErrorSchema.nullable(),
+    requestId: z.string(),
+  }),
+});
+
 export const CheckoutCommitsListResponseSchema = z.object({
   type: z.literal("checkout.commits.list.response"),
   payload: z.object({
@@ -9072,6 +9095,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutPushResponseSchema,
   CheckoutRefreshResponseSchema,
   CheckoutDiscardChangesResponseSchema,
+  CheckoutResetToUpstreamResponseSchema,
   CheckoutPrCreateResponseSchema,
   CheckoutPrMergeResponseSchema,
   CheckoutForgeSetAutoMergeResponseSchema,
@@ -9518,6 +9542,8 @@ export type CheckoutRefreshRequest = z.infer<typeof CheckoutRefreshRequestSchema
 export type CheckoutRefreshResponse = z.infer<typeof CheckoutRefreshResponseSchema>;
 export type CheckoutDiscardChangesRequest = z.infer<typeof CheckoutDiscardChangesRequestSchema>;
 export type CheckoutDiscardChangesResponse = z.infer<typeof CheckoutDiscardChangesResponseSchema>;
+export type CheckoutResetToUpstreamRequest = z.infer<typeof CheckoutResetToUpstreamRequestSchema>;
+export type CheckoutResetToUpstreamResponse = z.infer<typeof CheckoutResetToUpstreamResponseSchema>;
 export type CheckoutCommitFile = z.infer<typeof CheckoutCommitFileSchema>;
 export type CheckoutCommit = z.infer<typeof CheckoutCommitSchema>;
 export type CheckoutCommitsListRequest = z.infer<typeof CheckoutCommitsListRequestSchema>;

@@ -52,6 +52,7 @@ import {
   mergeToBase,
   pullCurrentBranch,
   pushCurrentBranch,
+  resetCurrentBranchToUpstream,
   listCheckoutCommits,
 } from "../../../utils/checkout-git.js";
 import {
@@ -760,6 +761,26 @@ export class CheckoutSession {
     }
   }
 
+  async handleCheckoutResetToUpstreamRequest(
+    msg: Extract<SessionInboundMessage, { type: "checkout.reset_to_upstream.request" }>,
+  ): Promise<void> {
+    const { cwd, requestId } = msg;
+    try {
+      await resetCurrentBranchToUpstream(cwd);
+      await this.gitMutation.notifyGitMutation(cwd, "reset-to-upstream", { invalidateForge: true });
+      await this.scheduleDiffRefresh(cwd);
+      this.host.emit({
+        type: "checkout.reset_to_upstream.response",
+        payload: { cwd, success: true, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.reset_to_upstream.response",
+        payload: { cwd, success: false, error: toCheckoutError(error), requestId },
+      });
+    }
+  }
+
   async handleStashSaveRequest(
     msg: Extract<SessionInboundMessage, { type: "stash_save_request" }>,
   ): Promise<void> {
@@ -1035,10 +1056,12 @@ export class CheckoutSession {
 
     try {
       await this.ensureCheckoutGitRepository(cwd);
-      await pushCurrentBranch(cwd, undefined, {
-        paseoHome: this.paseoHome,
-        worktreesRoot: this.worktreesRoot,
-      });
+      await pushCurrentBranch(
+        cwd,
+        undefined,
+        { paseoHome: this.paseoHome, worktreesRoot: this.worktreesRoot },
+        { forceWithLease: msg.forceWithLease === true },
+      );
       await this.gitMutation.notifyGitMutation(cwd, "push", { invalidateForge: true });
       this.host.emit({
         type: "checkout_push_response",

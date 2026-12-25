@@ -517,6 +517,7 @@ export const INBOUND_SCOPE_CHECKERS: {
   "checkout.github.set_auto_merge.request": loc,
   "checkout.refresh.request": loc,
   "checkout.rename_branch.request": loc,
+  "checkout.reset_to_upstream.request": loc,
   checkout_commit_request: loc,
   checkout_merge_from_base_request: loc,
   checkout_merge_request: loc,
@@ -952,6 +953,7 @@ const OUTBOUND_FILTERS: {
   "checkout.github.set_auto_merge.response": "unrestricted",
   "checkout.refresh.response": "unrestricted",
   "checkout.rename_branch.response": "unrestricted",
+  "checkout.reset_to_upstream.response": "unrestricted",
   "checkout.worktrees.list.response": (msg, ctx) => ({
     ...msg,
     payload: {
