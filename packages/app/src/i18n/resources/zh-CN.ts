@@ -3740,7 +3740,7 @@ export const zhCN: TranslationResources = {
           editLabel: "编辑 SSH 主机",
           modalTitle: "SSH 主机",
           modalHint: "通常是你 ~/.ssh/config 中的别名，例如 my-dev-host。留空则关闭此功能。",
-          placeholder: "my-dev-host",
+          placeholder: "输入 SSH 主机别名",
           save: "保存",
           invalid: "请使用单个 SSH 主机，不能包含空格或斜杠。",
         },
