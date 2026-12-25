@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { QueryObserver, queryOptions, useQuery, type QueryObserverResult } from "@tanstack/react-query";
+import { queryClient } from "@/data/query-client";
 import { getDesktopDaemonStatus, shouldUseDesktopDaemon } from "@/desktop/daemon/desktop-daemon";
 
 const DESKTOP_DAEMON_SERVER_ID_QUERY_KEY = ["desktop-daemon-server-id"] as const;
@@ -24,13 +25,11 @@ async function loadDesktopDaemonIdentity(): Promise<LocalDaemonServerIdState> {
   return { status: "resolved", serverId: null };
 }
 
-function useLocalDaemonServerIdQuery() {
-  const isDesktopApp = shouldUseDesktopDaemon();
-
-  return useQuery({
+function localDaemonServerIdQueryOptions() {
+  return queryOptions({
     queryKey: DESKTOP_DAEMON_SERVER_ID_QUERY_KEY,
     queryFn: loadDesktopDaemonIdentity,
-    enabled: isDesktopApp,
+    enabled: shouldUseDesktopDaemon(),
     staleTime: Infinity,
     gcTime: Infinity,
     refetchInterval: (activeQuery) => {
@@ -44,22 +43,44 @@ function useLocalDaemonServerIdQuery() {
   });
 }
 
+function useLocalDaemonServerIdQuery() {
+  return useQuery(localDaemonServerIdQueryOptions());
+}
+
 export function useLocalDaemonServerId(): string | null {
   const identity = useLocalDaemonServerIdState();
   return identity.status === "resolved" ? identity.serverId : null;
 }
 
-export function useLocalDaemonServerIdState(): LocalDaemonServerIdState {
-  const isDesktopApp = shouldUseDesktopDaemon();
-  const query = useLocalDaemonServerIdQuery();
-
-  if (!isDesktopApp) {
+function toLocalDaemonServerIdState(
+  query: Pick<QueryObserverResult<LocalDaemonServerIdState>, "isError" | "data">,
+): LocalDaemonServerIdState {
+  if (!shouldUseDesktopDaemon()) {
     return { status: "resolved", serverId: null };
   }
   if (query.isError) {
     return { status: "error" };
   }
   return query.data ?? { status: "loading" };
+}
+
+export function useLocalDaemonServerIdState(): LocalDaemonServerIdState {
+  return toLocalDaemonServerIdState(useLocalDaemonServerIdQuery());
+}
+
+/**
+ * The same state for code outside React. Observing runs the query the hooks run, in the app's
+ * query client, until `release()`.
+ */
+export function observeLocalDaemonServerIdState(
+  listener: (state: LocalDaemonServerIdState) => void,
+): { current(): LocalDaemonServerIdState; release(): void } {
+  const observer = new QueryObserver(queryClient, localDaemonServerIdQueryOptions());
+  const release = observer.subscribe((result) => listener(toLocalDaemonServerIdState(result)));
+  return {
+    current: () => toLocalDaemonServerIdState(observer.getCurrentResult()),
+    release,
+  };
 }
 
 export function useIsLocalDaemon(serverId: string): boolean {
