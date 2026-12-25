@@ -21,6 +21,10 @@ export interface PluginFontSizes {
   readonly code: number;
 }
 
+/**
+ * The active app theme. Optional members are absent on apps that predate them; fall back to a
+ * required token, such as `surface0` for `surfaceSidebar`.
+ */
 export interface PluginTheme {
   /** Whether the active theme is light or dark. Older apps pass none. */
   readonly appearance?: "light" | "dark";
@@ -36,6 +40,26 @@ export interface PluginTheme {
     readonly statusSuccess: string;
     readonly statusWarning: string;
     readonly statusDanger: string;
+    /** Sidebar background. */
+    readonly surfaceSidebar?: string;
+    /** Hovered sidebar row fill. */
+    readonly surfaceSidebarHover?: string;
+    /** Selected sidebar row fill. */
+    readonly surfaceSidebarSelected?: string;
+    /** Tertiary text, such as a timestamp or a count. */
+    readonly foregroundExtraMuted?: string;
+    /** Tertiary text on a hovered sidebar row. */
+    readonly foregroundSidebarHover?: string;
+    /** Tertiary text on a selected sidebar row. */
+    readonly foregroundSidebarSelected?: string;
+    /** Status dot of a workspace whose finished work is unseen: indicator `attention`. */
+    readonly statusDotSuccess?: string;
+    /** Status dot of a workspace that needs input: indicator `needs_input`. */
+    readonly statusDotWarning?: string;
+    /** Status dot of a failed workspace: indicator `failed`. */
+    readonly statusDotDanger?: string;
+    /** Status dot of a running workspace: indicator `running`. */
+    readonly statusDotRunning?: string;
   };
   /** Scaled by Settings > Appearance > Interface / Content / Code size. */
   readonly fontSize?: PluginFontSizes;

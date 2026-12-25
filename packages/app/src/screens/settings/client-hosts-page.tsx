@@ -39,6 +39,7 @@ import {
   useHosts,
 } from "@/runtime/host-runtime";
 import { HostAppearanceSection } from "@/screens/settings/host-appearance-section";
+import { HostOpenInEditorSection } from "@/screens/settings/host-open-in-editor-section";
 import { HostConnectionError } from "@/screens/settings/host-page";
 import { HOST_REMOVAL_COPY, useHostRemovalConfirmation } from "@/screens/settings/host-removal";
 import { useSessionStore } from "@/stores/session-store";
@@ -630,6 +631,7 @@ export function ClientHostDetailPage({
       <SignedInAccountSection serverId={serverId} />
       <ClientHostRoutesSection host={host} isLocalHost={isLocalDaemon} onAddHost={onAddHost} />
       <HostAppearanceSection host={host} />
+      <HostOpenInEditorSection serverId={serverId} isLocalDaemon={isLocalDaemon} />
       <RemoveClientHostSection
         host={host}
         isLocalDaemon={isLocalDaemon}

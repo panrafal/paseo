@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { Buffer } from "buffer";
 import { useState } from "react";
 
-import { createAudioEngine } from "@/audio";
+import { createAudioEngine, type StopCaptureOptions } from "@/audio";
 
 import type {
   DictationAudioSource,
@@ -48,8 +48,8 @@ export function useDictationAudioSource(config: DictationAudioSourceConfig): Dic
     await getOrCreateEngine().startCapture();
   }, [getOrCreateEngine]);
 
-  const stop = useCallback(async () => {
-    await engineRef.current?.stopCapture();
+  const stop = useCallback(async (options?: StopCaptureOptions) => {
+    await engineRef.current?.stopCapture(options);
     setVolume(0);
   }, []);
 

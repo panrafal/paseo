@@ -15,6 +15,12 @@ const withAndroidDisplayMetrics = require("./modules/paseo-display-metrics/app.p
 const withAndroidSavedState = require("./modules/paseo-saved-state/app.plugin");
 const { getAppConfigVersion } = require("./native-release-version");
 const { shipsAndroidReactProfiling } = require("./react-profiling");
+// A fork builds under its own identity: its own bundle/package id, its own EAS
+// project, its own Expo account. Unset everywhere except a fork build, so
+// upstream builds are byte-identical.
+const forkPackageId = process.env.APP_PACKAGE_ID;
+const easProjectId = process.env.EAS_PROJECT_ID ?? "0e7f65ce-0367-46c8-a238-2b65963d235a";
+const easOwner = process.env.EAS_OWNER ?? "getpaseo";
 
 function readTrimmedEnv(key) {
   const value = process.env[key];
@@ -86,7 +92,7 @@ function resolveVariant(appVariant, isAndroidNightly) {
   if (isAndroidNightly) {
     return {
       name: "Paseo Nightly",
-      packageId: "sh.paseo.nightly",
+      packageId: forkPackageId ? `${forkPackageId}.nightly` : "sh.paseo.nightly",
       googleServicesFile: resolveSecretFile({
         envKey: "GOOGLE_SERVICES_FILE_NIGHTLY",
         fallbackRelativePath: "./.secrets/google-services.nightly.json",
@@ -98,7 +104,7 @@ function resolveVariant(appVariant, isAndroidNightly) {
   const variants = {
     production: {
       name: "Paseo",
-      packageId: "sh.paseo",
+      packageId: forkPackageId ?? "sh.paseo",
       googleServicesFile: resolveSecretFile({
         envKey: "GOOGLE_SERVICES_FILE_PROD",
         fallbackRelativePath: "./.secrets/google-services.prod.json",
@@ -110,7 +116,7 @@ function resolveVariant(appVariant, isAndroidNightly) {
     },
     development: {
       name: "Paseo Debug",
-      packageId: "sh.paseo.debug",
+      packageId: forkPackageId ? `${forkPackageId}.debug` : "sh.paseo.debug",
       googleServicesFile: resolveSecretFile({
         envKey: "GOOGLE_SERVICES_FILE_DEBUG",
         fallbackRelativePath: "./.secrets/google-services.debug.json",
@@ -148,7 +154,7 @@ module.exports = ({ config } = {}) => {
 
   return {
     name: variant.name,
-    slug: "voice-mobile",
+    slug: "panrafal-paseo",
     version: appConfigVersion.version,
     orientation: "default",
     icon: "./assets/images/icon.png",
@@ -158,6 +164,9 @@ module.exports = ({ config } = {}) => {
     ios: {
       icon: "./assets/images/Paseo.icon",
       supportsTablet: true,
+      entitlements: {
+        "com.apple.developer.usernotifications.time-sensitive": true,
+      },
       infoPlist: {
         NSMicrophoneUsageDescription: "This app needs access to the microphone for voice commands.",
         ITSAppUsesNonExemptEncryption: false,
@@ -265,9 +274,9 @@ module.exports = ({ config } = {}) => {
       diagnosticBuildTime: process.env.PASEO_DIAGNOSTIC_BUILD_TIME,
       router: {},
       eas: {
-        projectId: "0e7f65ce-0367-46c8-a238-2b65963d235a",
+        projectId: easProjectId,
       },
     },
-    owner: "getpaseo",
+    owner: easOwner,
   };
 };

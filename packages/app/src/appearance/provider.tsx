@@ -28,6 +28,7 @@ import {
   THEME_TO_UNISTYLES,
 } from "@/styles/theme";
 import { applyAppearance } from "./apply";
+import { ColorSchemeReporter } from "./color-scheme";
 import { AppearanceSystemBars } from "./system-bars";
 
 interface ContributedThemes {
@@ -159,6 +160,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   return (
     <ContributedThemesContext.Provider value={value}>
       <AppearanceSystemBars />
+      <ColorSchemeReporter />
       {children}
     </ContributedThemesContext.Provider>
   );

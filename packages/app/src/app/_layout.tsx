@@ -116,8 +116,9 @@ import {
 } from "@/navigation/settings-presentation";
 import { AppRootStack } from "@/navigation/root-stack";
 import { shouldUseDesktopDaemon } from "@/desktop/daemon/desktop-daemon";
-import { AgentNavigationListener } from "@/desktop/agent-navigation";
+import { DesktopNavigationListener } from "@/desktop/navigation";
 import { EditCommandListener } from "@/desktop/edit-command-listener";
+import { VscodeSendToComposerListener } from "@/desktop/vscode/send-to-composer";
 import { LegacyAgentSkillsMigration } from "@/agent-skills/legacy-migration";
 import { legacyFavoriteProfileMigration } from "@/agent-profiles/migration";
 import { listenToDesktopEvent } from "@/desktop/electron/events";
@@ -880,8 +881,9 @@ function AppShell() {
         <SettingsRouteEntryBridge />
         <HorizontalScrollProvider>
           <OpenProjectListener />
-          <AgentNavigationListener />
+          <DesktopNavigationListener />
           <EditCommandListener />
+          <VscodeSendToComposerListener />
           <AppContainer chromeEnabled={shouldShowAppChrome}>
             <WorkspaceRouteNavigationBridge />
             <RootStack />

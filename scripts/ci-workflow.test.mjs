@@ -18,11 +18,17 @@ import { runInNewContext } from "node:vm";
 import { PUBLISH_WORKSPACES } from "./publish-release-packages.mjs";
 
 const repoRoot = new URL("../", import.meta.url);
-const ciWorkflowPath = new URL(".github/workflows/ci.yml", repoRoot);
-const dockerWorkflowPath = new URL(".github/workflows/docker.yml", repoRoot);
 const dockerfilePath = new URL("docker/base/Dockerfile", repoRoot);
-const nixWorkflowPath = new URL(".github/workflows/nix.yml", repoRoot);
-const desktopPackagesWorkflowPath = new URL(".github/workflows/desktop-packages.yml", repoRoot);
+// Disabled on this fork: the upstream workflows live under workflows/disabled/
+// so GitHub never scans them. Their contents are unchanged, so these checks
+// still mean what they meant upstream.
+const ciWorkflowPath = new URL(".github/workflows/disabled/ci.yml", repoRoot);
+const dockerWorkflowPath = new URL(".github/workflows/disabled/docker.yml", repoRoot);
+const nixWorkflowPath = new URL(".github/workflows/disabled/nix.yml", repoRoot);
+const desktopPackagesWorkflowPath = new URL(
+  ".github/workflows/disabled/desktop-packages.yml",
+  repoRoot,
+);
 const filtersPath = new URL(".github/ci-paths.yml", repoRoot);
 const serverTsconfigPath = new URL("packages/server/tsconfig.server.json", repoRoot);
 const desktopPackagePath = new URL("packages/desktop/package.json", repoRoot);
@@ -1332,7 +1338,10 @@ test("GitHub Actions are pinned to full commit SHAs", () => {
 });
 
 test("npm release uses pinned actions and OIDC without credentials or cache", () => {
-  const workflow = readFileSync(new URL(".github/workflows/npm-release.yml", repoRoot), "utf8");
+  const workflow = readFileSync(
+    new URL(".github/workflows/disabled/npm-release.yml", repoRoot),
+    "utf8",
+  );
   assert.match(workflow, /tags:\s*\n\s*- ["']v\*["']/);
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /id-token: write/);
@@ -1426,7 +1435,10 @@ test("android release jobs check out the explicit tag ref and verify it before r
 });
 
 test("npm publication serializes releases and runs checksum tests in CI", () => {
-  const workflow = readFileSync(new URL(".github/workflows/npm-release.yml", repoRoot), "utf8");
+  const workflow = readFileSync(
+    new URL(".github/workflows/disabled/npm-release.yml", repoRoot),
+    "utf8",
+  );
   assert.match(workflow, /concurrency:\s*\n\s*group: npm-release\s*\n\s*queue: max/);
   const ci = readFileSync(ciWorkflowPath, "utf8");
   assert.match(ci, /Validate CI contracts\n\s*run:.*scripts\/release-checksums\.test\.mjs/);
@@ -1462,7 +1474,10 @@ test("desktop attestation runs after release asset upload", () => {
 });
 
 test("npm release offers a main-only canary with trusted publishing", () => {
-  const workflow = readFileSync(new URL(".github/workflows/npm-release.yml", repoRoot), "utf8");
+  const workflow = readFileSync(
+    new URL(".github/workflows/disabled/npm-release.yml", repoRoot),
+    "utf8",
+  );
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(
     workflow,
@@ -1587,8 +1602,11 @@ test("update-nix.sh --check reports the exact expected hash when stale without m
 });
 
 test("nightly workflow builds signed GPUI macOS and Linux x64 in parallel with Electron", () => {
-  const workflowSource = readFileSync(new URL(".github/workflows/nightly.yml", repoRoot), "utf8");
-  const parsed = loadWorkflowYaml(".github/workflows/nightly.yml");
+  const workflowSource = readFileSync(
+    new URL(".github/workflows/disabled/nightly.yml", repoRoot),
+    "utf8",
+  );
+  const parsed = loadWorkflowYaml(".github/workflows/disabled/nightly.yml");
   assert.equal(parsed.name, "Nightly");
   assert.deepEqual(parsed.permissions, { contents: "read" });
   assert.equal(parsed.concurrency["cancel-in-progress"], false);
@@ -1673,7 +1691,7 @@ test("nightly workflow builds signed GPUI macOS and Linux x64 in parallel with E
 });
 
 test("Nightly iOS passes nightly.json via workflow artifact under least-privilege permissions and gives ASC processing a 60-minute budget", () => {
-  const nightlyParsed = loadWorkflowYaml(".github/workflows/nightly.yml");
+  const nightlyParsed = loadWorkflowYaml(".github/workflows/disabled/nightly.yml");
 
   const planJob = nightlyParsed.jobs.plan;
   const uploadStateStep = planJob.steps.find((step) =>

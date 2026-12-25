@@ -922,6 +922,8 @@ export const fr: TranslationResources = {
         agentArchived: "Agent archivé",
         agentsArchivedCount: "{{count}} agents archivés",
         undoArchive: "Annuler",
+        failedToSaveClosePreference:
+          "Impossible d'enregistrer votre préférence de fermeture du terminal",
       },
       confirmations: {
         unsavedTitle: "Modifications non enregistrées",
@@ -936,6 +938,8 @@ export const fr: TranslationResources = {
         archive: "Archiver",
         closeTerminalTitle: "Fermer le terminal ?",
         closeTerminalMessage: "Tout processus en cours dans ce terminal sera arrêté immédiatement.",
+        rememberChoice: "Mémoriser ce choix",
+        closeAndDontAskAgain: "Fermer et ne plus demander",
         archiveRunningAgentTitle: "Archiver l’agent en cours ?",
         archiveRunningAgentMessage:
           "Cet agent est toujours en cours d’exécution. L’archiver arrêtera l’agent et fermera l’onglet.",
@@ -1037,6 +1041,11 @@ export const fr: TranslationResources = {
           pending: "Commit en cours…",
           success: "Commité",
         },
+        commitAndPush: {
+          label: "Valider et pousser",
+          pending: "Validation et poussée...",
+          success: "Validé et poussé",
+        },
         pull: {
           label: "Pull",
           pending: "Pull en cours…",
@@ -1051,6 +1060,24 @@ export const fr: TranslationResources = {
           label: "Pull et push",
           pending: "Pull et push en cours…",
           success: "Pull et push effectués",
+        },
+        resetToUpstream: {
+          label: "Réinitialiser sur origin",
+          pending: "Réinitialisation...",
+          success: "Réinitialisé sur origin",
+          confirmTitle: "Réinitialiser sur origin ?",
+          confirmMessage:
+            "Cette branche et son upstream ont tous deux changé. La réinitialisation supprime vos commits locaux et les modifications non commitées, et aligne la branche sur son upstream.",
+          confirm: "Réinitialiser",
+        },
+        forcePush: {
+          label: "Forcer le push vers origin",
+          pending: "Push forcé en cours...",
+          success: "Push forcé effectué",
+          confirmTitle: "Forcer le push vers origin ?",
+          confirmMessage:
+            "Cette branche et son upstream ont tous deux changé. Le push forcé remplace la branche upstream par vos commits locaux et supprime les commits qu'elle seule contient. Le push est refusé si l'upstream a changé depuis le dernier fetch.",
+          confirm: "Forcer le push",
         },
         viewPr: "Voir la PR",
         createPr: {
@@ -1108,6 +1135,8 @@ export const fr: TranslationResources = {
           pullUpToDate: "Pull indisponible : cette branche est déjà à jour",
           pushNoRemote:
             "Push indisponible : cette branche n’est pas encore liée à un dépôt distant",
+          commitAndPushNoRemote:
+            "Commit et push indisponibles : cette branche n’est pas encore liée à un dépôt distant",
           pushBehind:
             "Push indisponible pour l’instant : des modifications plus récentes doivent d’abord être récupérées",
           pushNothing: "Push indisponible : il n’y a rien de nouveau à pousser",
@@ -1155,9 +1184,12 @@ export const fr: TranslationResources = {
         },
         toasts: {
           failedCommit: "Impossible de commiter",
+          failedCommitAndPush: "Impossible de commiter et pousser",
           failedPull: "Échec du pull",
           failedPush: "Échec du push",
           failedPullAndPush: "Échec du pull et du push",
+          failedResetToUpstream: "Impossible de réinitialiser sur origin",
+          failedForcePush: "Échec du push forcé",
           failedCreatePr: "Impossible de créer la PR",
           failedMergePr: "Impossible de fusionner la PR",
           failedEnableAutoMerge: "Impossible d’activer la fusion automatique",
@@ -1256,6 +1288,11 @@ export const fr: TranslationResources = {
         openIn: "Ouvrir l’espace de travail dans {{target}}",
         openFileIn: "Ouvrir {{fileName}} dans {{target}}",
         failedOpen: "Impossible d’ouvrir l’espace de travail",
+        setUp: "Configurer…",
+        setUpRemoteHost: "Configurer l'ouverture de cet hôte dans un éditeur",
+        setUpToast:
+          "Pour ouvrir {{host}} dans un éditeur, renseignez son hôte SSH sous Ouvrir dans l'éditeur.",
+        failedOpenFile: "Impossible d’ouvrir le fichier",
       },
       pr: {
         actions: {
@@ -1374,6 +1411,8 @@ export const fr: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection:
+      "Certaines étiquettes sélectionnées n’existent plus. Retirez-les pour continuer.",
     title: "Étiquettes",
     unlabelled: "Sans étiquette",
     create: "Créer une étiquette",
@@ -1973,6 +2012,11 @@ export const fr: TranslationResources = {
     errorTitle: "Une erreur s’est produite",
     errorDescription:
       "Le serveur local n’a pas pu démarrer. Si le problème persiste, signalez-le sur GitHub en joignant les journaux ci-dessous.",
+    status: {
+      connecting: "Connexion au démon Paseo…",
+      loadingWorkspaces: "Chargement de vos espaces de travail…",
+      opening: "Ouverture de ce dossier dans Paseo…",
+    },
     logs: {
       loading: "Chargement des journaux du daemon…",
       unavailable: "Aucun journal du daemon disponible.",
@@ -2859,6 +2903,7 @@ export const fr: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "Image",
+          video: "Vidéo",
           source: "Source",
         },
       },
@@ -2866,6 +2911,8 @@ export const fr: TranslationResources = {
       loading: "Chargement du fichier…",
       noPreview: "Aucun aperçu disponible",
       binaryPreviewUnavailable: "Aperçu indisponible pour un fichier binaire",
+      videoPlaybackFailed:
+        "Impossible de lire cette vidéo. Le fichier est peut-être endommagé ou son format n’est pas pris en charge sur cet appareil.",
       tooLargeToDisplay: "Ce fichier est trop volumineux pour être affiché",
       documentUnsupported: "Les fichiers {{type}} ne peuvent pas être affichés sur cet appareil",
       failedToLoad: "Impossible de charger le fichier",
@@ -3457,6 +3504,10 @@ export const fr: TranslationResources = {
         description: "Lignes conservées dans le tampon du terminal intégré",
         accessibilityLabel: "Lignes d’historique du terminal",
       },
+      confirmTerminalClose: {
+        label: "Confirmer la fermeture des terminaux",
+        description: "Demander avant de fermer un onglet de terminal",
+      },
       autoExpandReasoning: {
         label: "Toujours afficher le raisonnement",
         description: "Afficher par défaut le raisonnement de l’agent entièrement déplié",
@@ -3714,6 +3765,8 @@ export const fr: TranslationResources = {
         closePane: "Fermer le panneau",
         newTerminal: "Nouveau terminal",
         searchFiles: "Rechercher des fichiers",
+        historyBack: "Reculer dans l’historique",
+        historyForward: "Avancer dans l’historique",
         toggleCommandCenter: "Afficher/masquer la palette de commandes",
         showArchived: "Afficher les archives",
         showKeyboardShortcuts: "Afficher les raccourcis clavier",
@@ -3819,6 +3872,22 @@ export const fr: TranslationResources = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "Ouvrir dans l'éditeur",
+        info: "Ouvrir dans l'éditeur lance l'éditeur installé sur cet ordinateur. Lorsque le démon tourne sur une autre machine, l'éditeur l'atteint par SSH : VS Code et Cursor via Remote-SSH, Zed via une URL ssh://.",
+        sshHost: {
+          label: "Hôte SSH",
+          hint: "Permet aux éditeurs de cet ordinateur d'ouvrir les fichiers de cet hôte par SSH",
+          notSet: "Non défini",
+          editLabel: "Modifier l'hôte SSH",
+          modalTitle: "Hôte SSH",
+          modalHint:
+            "Généralement un alias de votre ~/.ssh/config, par exemple my-dev-host. Laissez vide pour désactiver.",
+          placeholder: "my-dev-host",
+          save: "Enregistrer",
+          invalid: "Utilisez un seul hôte SSH, sans espaces ni barres obliques.",
         },
       },
       notFound: "Hôte introuvable",

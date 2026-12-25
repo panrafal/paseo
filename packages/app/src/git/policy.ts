@@ -12,9 +12,12 @@ import type { MergeCapability } from "./merge-capability";
 
 export type GitActionId =
   | "commit"
+  | "commit-and-push"
   | "pull"
   | "push"
   | "pull-and-push"
+  | "reset-to-upstream"
+  | "force-push"
   | "pr"
   | "merge-pr-squash"
   | "merge-pr-merge"
@@ -187,6 +190,8 @@ export interface BuildGitActionsInput extends SyncRemotes {
   behindBaseCount: number;
   aheadOfOrigin: number | null;
   behindOfOrigin: number | null;
+  /** The host can reset to the upstream and force push. */
+  divergedSyncEnabled: boolean;
   shouldPromoteArchive: boolean;
   shipDefault: "merge" | "pr";
   runtime: Record<GitActionId, GitActionRuntimeState>;
@@ -319,6 +324,21 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
     handler: input.runtime.commit.handler,
   });
 
+  allActions.set("commit-and-push", {
+    id: "commit-and-push",
+    label: i18n.t("workspace.git.actions.commitAndPush.label"),
+    pendingLabel: i18n.t("workspace.git.actions.commitAndPush.pending"),
+    successLabel: i18n.t("workspace.git.actions.commitAndPush.success"),
+    disabled: input.runtime["commit-and-push"].disabled,
+    status: input.runtime["commit-and-push"].status,
+    unavailableMessage: input.runtime["commit-and-push"].disabled
+      ? undefined
+      : getCommitAndPushUnavailableMessage(input),
+    icon: input.runtime["commit-and-push"].icon,
+    startsGroup: false,
+    handler: input.runtime["commit-and-push"].handler,
+  });
+
   allActions.set("pull", {
     id: "pull",
     label: i18n.t("workspace.git.actions.pull.label"),
@@ -358,6 +378,30 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
     icon: input.runtime["pull-and-push"].icon,
     startsGroup: false,
     handler: input.runtime["pull-and-push"].handler,
+  });
+
+  allActions.set("reset-to-upstream", {
+    id: "reset-to-upstream",
+    label: i18n.t("workspace.git.actions.resetToUpstream.label"),
+    pendingLabel: i18n.t("workspace.git.actions.resetToUpstream.pending"),
+    successLabel: i18n.t("workspace.git.actions.resetToUpstream.success"),
+    disabled: input.runtime["reset-to-upstream"].disabled,
+    status: input.runtime["reset-to-upstream"].status,
+    icon: input.runtime["reset-to-upstream"].icon,
+    startsGroup: false,
+    handler: input.runtime["reset-to-upstream"].handler,
+  });
+
+  allActions.set("force-push", {
+    id: "force-push",
+    label: i18n.t("workspace.git.actions.forcePush.label"),
+    pendingLabel: i18n.t("workspace.git.actions.forcePush.pending"),
+    successLabel: i18n.t("workspace.git.actions.forcePush.success"),
+    disabled: input.runtime["force-push"].disabled,
+    status: input.runtime["force-push"].status,
+    icon: input.runtime["force-push"].icon,
+    startsGroup: false,
+    handler: input.runtime["force-push"].handler,
   });
 
   for (const model of PULL_REQUEST_ACTION_MODELS) {
@@ -409,7 +453,17 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
   const primaryActionId = getPrimaryActionId(input);
   const primary = primaryActionId ? (allActions.get(primaryActionId) ?? null) : null;
 
-  const secondaryIds = [...REMOTE_ACTION_IDS];
+  const secondaryIds: GitActionId[] = [];
+  if (canCommit(input)) {
+    secondaryIds.push("commit-and-push");
+  }
+  secondaryIds.push(...REMOTE_ACTION_IDS);
+  if (canResetToUpstream(input)) {
+    secondaryIds.push("reset-to-upstream");
+  }
+  if (canForcePush(input)) {
+    secondaryIds.push("force-push");
+  }
   if (!input.isOnBaseBranch) {
     secondaryIds.push(...getFeatureActionIds(input));
   }
@@ -440,7 +494,7 @@ function getPrimaryActionId(input: BuildGitActionsInput): GitActionId | null {
   if (input.shouldPromoteArchive) {
     return "archive-workspace";
   }
-  if (input.hasUncommittedChanges) {
+  if (canCommit(input)) {
     return "commit";
   }
   if (canPull(input)) {
@@ -633,12 +687,45 @@ function getEnablePullRequestAutoMergeActionLabel(id: PullRequestAutoMergeEnable
   }
 }
 
+function canCommit(input: BuildGitActionsInput): boolean {
+  return input.hasUncommittedChanges;
+}
+
+/**
+ * Commit and push shares the commit gate, so the only thing that can hold it
+ * back is the push half: a branch with nowhere to send the new commit.
+ */
+function getCommitAndPushUnavailableMessage(input: BuildGitActionsInput): string | undefined {
+  if (!input.hasPushRemote) {
+    return i18n.t("workspace.git.actions.unavailable.commitAndPushNoRemote");
+  }
+  return undefined;
+}
+
 function canPull(input: BuildGitActionsInput): boolean {
   return input.hasPullRemote && !input.hasUncommittedChanges && (input.behindOfOrigin ?? 0) > 0;
 }
 
 function canPush(input: BuildGitActionsInput): boolean {
   return input.hasPushRemote && hasPushableCommits(input) && (input.behindOfOrigin ?? 0) === 0;
+}
+
+/** The branch and its upstream each have commits the other lacks. */
+function hasDivergedFromUpstream(input: BuildGitActionsInput): boolean {
+  return (
+    input.divergedSyncEnabled &&
+    input.upstream === "tracked" &&
+    (input.aheadOfOrigin ?? 0) > 0 &&
+    (input.behindOfOrigin ?? 0) > 0
+  );
+}
+
+function canResetToUpstream(input: BuildGitActionsInput): boolean {
+  return input.hasPullRemote && hasDivergedFromUpstream(input);
+}
+
+function canForcePush(input: BuildGitActionsInput): boolean {
+  return input.hasPushRemote && hasDivergedFromUpstream(input);
 }
 
 function hasPushableCommits(input: BuildGitActionsInput): boolean {

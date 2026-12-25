@@ -922,6 +922,7 @@ export const ar: TranslationResources = {
         agentArchived: "تمت أرشفة الوكيل",
         agentsArchivedCount: "تمت أرشفة {{count}} وكلاء",
         undoArchive: "تراجع",
+        failedToSaveClosePreference: "تعذّر حفظ تفضيل إغلاق المحطة",
       },
       confirmations: {
         unsavedTitle: "تغييرات غير محفوظة",
@@ -936,6 +937,8 @@ export const ar: TranslationResources = {
         archive: "أرشيف",
         closeTerminalTitle: "إغلاق المحطة؟",
         closeTerminalMessage: "سيتم إيقاف أي عملية جارية في هذه المحطة على الفور.",
+        rememberChoice: "تذكر هذا الاختيار",
+        closeAndDontAskAgain: "إغلاق وعدم السؤال مرة أخرى",
         archiveRunningAgentTitle: "وكيل تشغيل الأرشيف؟",
         archiveRunningAgentMessage:
           "هذا الوكيل لا يزال قيد التشغيل. ستؤدي أرشفته إلى إيقاف الوكيل وإغلاق علامة التبويب.",
@@ -1035,6 +1038,11 @@ export const ar: TranslationResources = {
           pending: "ارتكاب...",
           success: "ملتزم",
         },
+        commitAndPush: {
+          label: "الالتزام والدفع",
+          pending: "جارٍ الالتزام والدفع...",
+          success: "تم الالتزام والدفع",
+        },
         pull: {
           label: "يحذب",
           pending: "سحب...",
@@ -1049,6 +1057,24 @@ export const ar: TranslationResources = {
           label: "سحب ودفع",
           pending: "سحب و دفع...",
           success: "سحبت ودفعت",
+        },
+        resetToUpstream: {
+          label: "إعادة التعيين إلى origin",
+          pending: "جارٍ إعادة التعيين...",
+          success: "تمت إعادة التعيين إلى origin",
+          confirmTitle: "إعادة التعيين إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. ستؤدي إعادة التعيين إلى حذف الالتزامات المحلية وأي تغييرات غير ملتزم بها، ويصبح هذا الفرع مطابقًا للفرع المتتبَّع.",
+          confirm: "إعادة التعيين",
+        },
+        forcePush: {
+          label: "دفع قسري إلى origin",
+          pending: "جارٍ الدفع القسري...",
+          success: "تم الدفع القسري",
+          confirmTitle: "دفع قسري إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. سيستبدل الدفع القسري الفرع المتتبَّع بالتزاماتك المحلية ويزيل الالتزامات الموجودة فيه فقط. يُرفض الدفع إذا تغيّر الفرع المتتبَّع منذ آخر جلب.",
+          confirm: "دفع قسري",
         },
         viewPr: "عرض PR",
         createPr: {
@@ -1102,6 +1128,8 @@ export const ar: TranslationResources = {
           pullDirty: "السحب غير متاح أثناء وجود تغييرات محلية، لذا قم بتنفيذها أو تخزينها أولاً",
           pullUpToDate: "السحب غير متاح لأن هذا الفرع محدث بالفعل",
           pushNoRemote: "الدفع غير متاح هنا لأن هذا الفرع غير متصل بجهاز التحكم عن بعد بعد",
+          commitAndPushNoRemote:
+            "الالتزام والدفع غير متاح هنا لأن هذا الفرع غير متصل بجهاز التحكم عن بعد بعد",
           pushBehind: "الدفع غير متاح حتى الآن نظرًا لوجود تغييرات أحدث يجب إدخالها أولاً",
           pushNothing: "خدمة الدفع غير متاحة لأنه لا يوجد شيء جديد لإرساله",
           pushUpstreamGone: "الدفع غير متاح لأن الفرع الذي يتتبعه هذا الفرع لم يعد موجودًا",
@@ -1136,9 +1164,12 @@ export const ar: TranslationResources = {
         },
         toasts: {
           failedCommit: "فشل في الالتزام",
+          failedCommitAndPush: "فشل الالتزام والدفع",
           failedPull: "فشل في السحب",
           failedPush: "فشل في الدفع",
           failedPullAndPush: "فشل في السحب والدفع",
+          failedResetToUpstream: "فشل في إعادة التعيين إلى origin",
+          failedForcePush: "فشل في الدفع القسري",
           failedCreatePr: "فشل في إنشاء PR",
           failedMergePr: "فشل دمج PR",
           failedEnableAutoMerge: "فشل في تمكين الدمج التلقائي",
@@ -1236,6 +1267,10 @@ export const ar: TranslationResources = {
         openIn: "افتح مساحة العمل في{{target}}",
         openFileIn: "Open {{fileName}} in {{target}}",
         failedOpen: "فشل في فتح مساحة العمل",
+        failedOpenFile: "تعذر فتح الملف",
+        setUp: "الإعداد…",
+        setUpRemoteHost: "إعداد فتح هذا المضيف في محرر",
+        setUpToast: 'لفتح {{host}} في محرر، حدّد مضيف SSH الخاص به ضمن "الفتح في المحرر".',
       },
       pr: {
         actions: {
@@ -1354,6 +1389,7 @@ export const ar: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection: "بعض التصنيفات المحددة لم تعد موجودة. أزلها للمتابعة.",
     title: "التسميات",
     unlabelled: "بلا تسمية",
     create: "إنشاء تسمية",
@@ -1937,6 +1973,11 @@ export const ar: TranslationResources = {
     errorTitle: "حدث خطأ ما",
     errorDescription:
       "فشل الخادم المحلي في البدء. إذا استمر حدوث ذلك، فيرجى الإبلاغ عن المشكلة على GitHub وتضمين السجلات أدناه.",
+    status: {
+      connecting: "جارٍ الاتصال ببرنامج Paseo الخفي…",
+      loadingWorkspaces: "جارٍ تحميل مساحات العمل الخاصة بك…",
+      opening: "جارٍ فتح هذا المجلد في Paseo…",
+    },
     logs: {
       loading: "جارٍ تحميل سجلات البرنامج الخفي...",
       unavailable: "لا توجد سجلات خفية متاحة.",
@@ -2804,6 +2845,7 @@ export const ar: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "صورة",
+          video: "فيديو",
           source: "المصدر",
         },
       },
@@ -2811,6 +2853,8 @@ export const ar: TranslationResources = {
       loading: "جارٍ تحميل الملف...",
       noPreview: "لا تتوفر معاينة",
       binaryPreviewUnavailable: "المعاينة الثنائية غير متاحة",
+      videoPlaybackFailed:
+        "تعذر تشغيل هذا الفيديو. قد يكون الملف تالفًا أو تنسيقه غير مدعوم على هذا الجهاز.",
       tooLargeToDisplay: "هذا الملف كبير جدًا بحيث لا يمكن عرضه",
       documentUnsupported: "لا يمكن عرض ملفات {{type}} على هذا الجهاز",
       failedToLoad: "فشل تحميل الملف",
@@ -3385,6 +3429,10 @@ export const ar: TranslationResources = {
         description: "يتم الاحتفاظ بالخطوط في المخزن المؤقت الطرفي المدمج",
         accessibilityLabel: "خطوط التمرير Terminal",
       },
+      confirmTerminalClose: {
+        label: "تأكيد إغلاق المحطات",
+        description: "اسأل قبل إغلاق علامة تبويب المحطة",
+      },
       autoExpandReasoning: {
         label: "عرض التفكير دائماً",
         description: "إظهار تفكير الوكيل وخطوات الاستدلال بشكل كامل بشكل افتراضي",
@@ -3637,6 +3685,8 @@ export const ar: TranslationResources = {
         closePane: "إغلاق الجزء",
         newTerminal: "محطة جديدة",
         searchFiles: "البحث في الملفات",
+        historyBack: "الرجوع في السجل",
+        historyForward: "التقدم في السجل",
         toggleCommandCenter: "تبديل مركز القيادة",
         showArchived: "عرض المؤرشفة",
         showKeyboardShortcuts: "إظهار اختصارات لوحة المفاتيح",
@@ -3740,6 +3790,22 @@ export const ar: TranslationResources = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "الفتح في المحرر",
+        info: 'يشغّل "الفتح في المحرر" المحرر المثبّت على هذا الحاسوب. عندما يعمل الخادم على جهاز آخر، يصل المحرر إليه عبر SSH — VS Code وCursor عبر Remote-SSH، وZed عبر عنوان ssh://.',
+        sshHost: {
+          label: "مضيف SSH",
+          hint: "يتيح للمحررات على هذا الحاسوب فتح ملفات هذا المضيف عبر SSH",
+          notSet: "غير محدد",
+          editLabel: "تعديل مضيف SSH",
+          modalTitle: "مضيف SSH",
+          modalHint:
+            "عادةً اسم مستعار من ملف ~/.ssh/config لديك، مثل my-dev-host. اتركه فارغًا لتعطيل ذلك.",
+          placeholder: "my-dev-host",
+          save: "حفظ",
+          invalid: "استخدم مضيف SSH واحدًا، بدون مسافات أو شرطات مائلة.",
         },
       },
       notFound: "لم يتم العثور على Host",

@@ -1,4 +1,5 @@
 import { appendFileChunk, type FileReadBuffer } from "./file-read-buffer.js";
+import type { NotifyOptions, NotifyResponse } from "@getpaseo/protocol/notify";
 import {
   DiffStreamRouter,
   DiffSubscriptionError,
@@ -939,7 +940,7 @@ export class AgentProviderSwitchError extends Error {
 
 export interface AgentAttentionRequiredNotification {
   agentId: string;
-  reason: "finished" | "error" | "permission";
+  reason: "finished" | "error" | "permission" | "notify";
   timestamp: string;
   shouldNotify: boolean;
   notification?: AgentAttentionNotificationPayload;
@@ -1350,6 +1351,10 @@ export type WorkspaceLabelListPayload = Extract<
   SessionOutboundMessage,
   { type: "workspace.label.list.response" }
 >["payload"];
+export type WorkspaceLabelCreatePayload = Extract<
+  SessionOutboundMessage,
+  { type: "workspace.label.create.response" }
+>["payload"];
 export type WorkspaceLabelAssignmentPayload = Extract<
   SessionOutboundMessage,
   { type: "workspace.label.assignment.set.response" }
@@ -1408,6 +1413,7 @@ export interface CreateScheduleOptions {
           model?: string;
           thinkingOptionId?: string;
           archiveOnFinish?: boolean;
+          workspaceLabels?: string[];
           isolation?: "local" | "worktree";
           title?: string | null;
           providerOptions?: AgentSessionConfig["providerOptions"];
@@ -1430,6 +1436,7 @@ export interface UpdateScheduleNewAgentConfig {
   modeId?: string | null;
   thinkingOptionId?: string | null;
   archiveOnFinish?: boolean;
+  workspaceLabels?: string[];
   isolation?: "local" | "worktree";
   cwd?: string;
 }
@@ -3847,6 +3854,20 @@ export class DaemonClientCore {
       { type: "workspace.label.list.request", subscribe: {} },
       options,
     );
+  }
+
+  async createWorkspaceLabel(options: {
+    label: Extract<SessionInboundMessage, { type: "workspace.label.create.request" }>["label"];
+    requestId?: string;
+  }): Promise<WorkspaceLabelCreatePayload> {
+    // COMPAT(workspaceLabelCreation): added in v0.7.3, remove after 2027-03-06.
+    if (this.lastServerInfoMessage?.features?.workspaceLabelCreation !== true) {
+      throw new Error("Update the host to create workspace labels.");
+    }
+    return this.sendNamespacedCorrelatedSessionRequest<"workspace.label.create.response">({
+      requestId: options.requestId,
+      message: { type: "workspace.label.create.request", label: options.label },
+    });
   }
 
   setWorkspaceLabel(options: {
@@ -6368,12 +6389,17 @@ export class DaemonClientCore {
     });
   }
 
-  async checkoutPush(cwd: string, requestId?: string): Promise<CheckoutPushPayload> {
+  async checkoutPush(
+    cwd: string,
+    requestId?: string,
+    options?: { forceWithLease?: boolean },
+  ): Promise<CheckoutPushPayload> {
     return this.sendCorrelatedSessionRequest({
       requestId,
       message: {
         type: "checkout_push_request",
         cwd,
+        ...(options?.forceWithLease ? { forceWithLease: true } : {}),
       },
       responseType: "checkout_push_response",
     });
@@ -7112,6 +7138,14 @@ export class DaemonClientCore {
   ): Promise<CorrelatedResponsePayload<"checkout.discard_changes.response">> {
     return this.sendNamespacedCorrelatedSessionRequest<"checkout.discard_changes.response">({
       message: { type: "checkout.discard_changes.request", cwd, paths: input.paths },
+    });
+  }
+
+  async checkoutResetToUpstream(
+    cwd: string,
+  ): Promise<CorrelatedResponsePayload<"checkout.reset_to_upstream.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"checkout.reset_to_upstream.response">({
+      message: { type: "checkout.reset_to_upstream.request", cwd },
     });
   }
 
@@ -9146,7 +9180,22 @@ export class DaemonClientCore {
     });
   }
 
+  async notify(options: NotifyOptions): Promise<NotifyResponse["payload"]> {
+    return this.sendCorrelatedSessionRequest({
+      message: { type: "agent.notify.request", ...options },
+      responseType: "agent.notify.response",
+    });
+  }
+
   async scheduleCreate(options: CreateScheduleOptions): Promise<ScheduleCreatePayload> {
+    // COMPAT(scheduleWorkspaceLabels): added in v0.7.3, remove after 2027-03-06.
+    if (
+      options.target.type === "new-agent" &&
+      options.target.config.workspaceLabels !== undefined &&
+      this.lastServerInfoMessage?.features?.scheduleWorkspaceLabels !== true
+    ) {
+      throw new Error("Update the host to assign workspace labels to schedules.");
+    }
     return this.sendCorrelatedSessionRequest({
       requestId: options.requestId,
       message: {
@@ -9240,6 +9289,13 @@ export class DaemonClientCore {
   }
 
   async scheduleUpdate(options: UpdateScheduleOptions): Promise<ScheduleUpdatePayload> {
+    // COMPAT(scheduleWorkspaceLabels): added in v0.7.3, remove after 2027-03-06.
+    if (
+      options.newAgentConfig?.workspaceLabels !== undefined &&
+      this.lastServerInfoMessage?.features?.scheduleWorkspaceLabels !== true
+    ) {
+      throw new Error("Update the host to assign workspace labels to schedules.");
+    }
     return this.sendCorrelatedSessionRequest({
       requestId: options.requestId,
       message: {

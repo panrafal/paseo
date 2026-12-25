@@ -1,3 +1,4 @@
+import { isAbsoluteRemotePath } from "./remote.js";
 import type {
   EditorTarget,
   EditorTargetDescriptor,
@@ -58,8 +59,8 @@ export const EDITOR_TARGETS: readonly EditorTarget[] = [
 
 export interface ListEditorTargetsOptions {
   /**
-   * Absolute workspace root. Without it, targets that declare
-   * `supportsWorkspace` are left out — there is nothing to match them against.
+   * Absolute workspace root. Without it, targets that declare supportsWorkspace are
+   * left out because there is nothing to match them against.
    */
   workspacePath?: string;
 }
@@ -76,13 +77,14 @@ export async function listAvailableEditorTargets(
   const descriptors: EditorTargetDescriptor[] = [];
   for (const target of targets) {
     if (!(await target.isInstalled(runtime))) continue;
-    if (!target.supportsWorkspace) {
-      descriptors.push(await target.describe(runtime));
-      continue;
+    if (target.supportsWorkspace) {
+      if (!workspacePath) continue;
+      if (!(await target.supportsWorkspace(workspacePath, runtime))) continue;
     }
-    if (!workspacePath) continue;
-    if (!(await target.supportsWorkspace(workspacePath, runtime))) continue;
-    descriptors.push(await target.describe(runtime));
+    descriptors.push({
+      ...(await target.describe(runtime)),
+      remoteDestinationKinds: target.remoteDestinationKinds(runtime),
+    });
   }
   return descriptors;
 }
@@ -113,16 +115,33 @@ export async function openEditorTarget(
   runtime: EditorTargetRuntime,
   targets: readonly EditorTarget[] = EDITOR_TARGETS,
 ): Promise<void> {
-  const input = {
-    ...request,
-    workspacePath: resolveLocalPath(request.workspacePath, "Editor target workspace path", runtime),
-    filePath:
-      request.filePath === undefined
-        ? undefined
-        : resolveLocalPath(request.filePath, "Editor target file path", runtime),
-  };
+  const { remoteDestination } = request;
+  const input = remoteDestination
+    ? request
+    : {
+        ...request,
+        workspacePath: resolveLocalPath(request.workspacePath, "Editor target workspace path", runtime),
+        filePath:
+          request.filePath === undefined
+            ? undefined
+            : resolveLocalPath(request.filePath, "Editor target file path", runtime),
+      };
 
   const target = getEditorTarget(input.editorId, targets);
+  if (remoteDestination) {
+    if (!target.remoteDestinationKinds(runtime).includes(remoteDestination.kind)) {
+      const descriptor = await target.describe(runtime);
+      throw new Error(
+        `Editor target cannot open a ${remoteDestination.kind} remote workspace: ${descriptor.label}`,
+      );
+    }
+    if (!isAbsoluteRemotePath(input.workspacePath)) {
+      throw new Error("Editor target workspace path must be an absolute path");
+    }
+    if (input.filePath !== undefined && !isAbsoluteRemotePath(input.filePath)) {
+      throw new Error("Editor target file path must be an absolute path");
+    }
+  }
   if (!(await target.isInstalled(runtime))) {
     const descriptor = await target.describe(runtime);
     throw new Error(`Editor target unavailable: ${descriptor.label}`);

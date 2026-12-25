@@ -63,6 +63,7 @@ export default function TerminalEmulator({
   onResolveLocalFileLink,
   onOpenLocalFileLink,
   onOpenExternalUrl,
+  onOpenUrlInApp,
   onRendererReadyChange,
   onFilePaste,
   pendingModifiers = { ctrl: false, shift: false, alt: false },
@@ -102,6 +103,7 @@ export default function TerminalEmulator({
     onOpenLocalFileLink,
     onOpenExternalUrl: onOpenExternalUrl ?? openExternalUrl,
     onFilePaste,
+    onOpenUrlInApp,
   });
   mountCallbacksRef.current = {
     onFindRequest,
@@ -115,6 +117,7 @@ export default function TerminalEmulator({
     onOpenLocalFileLink,
     onOpenExternalUrl: onOpenExternalUrl ?? openExternalUrl,
     onFilePaste,
+    onOpenUrlInApp,
   };
   const pendingModifiersRef = useRef(pendingModifiers);
   pendingModifiersRef.current = pendingModifiers;
@@ -343,6 +346,7 @@ export default function TerminalEmulator({
         onOpenLocalFileLink,
         onFilePaste,
         onOpenExternalUrl: onOpenExternalUrl ?? openExternalUrl,
+        onOpenUrlInApp,
       },
     });
   }, [
@@ -353,6 +357,7 @@ export default function TerminalEmulator({
     onInputModeChange,
     onOpenExternalUrl,
     onOpenLocalFileLink,
+    onOpenUrlInApp,
     onPendingModifiersConsumed,
     onResolveLocalFileLink,
     onResize,

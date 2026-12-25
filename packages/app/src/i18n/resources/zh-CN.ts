@@ -914,6 +914,7 @@ export const zhCN: TranslationResources = {
         agentArchived: "已归档智能体",
         agentsArchivedCount: "已归档 {{count}} 个智能体",
         undoArchive: "撤销",
+        failedToSaveClosePreference: "无法保存终端关闭偏好设置",
       },
       confirmations: {
         unsavedTitle: "未保存的更改",
@@ -926,6 +927,8 @@ export const zhCN: TranslationResources = {
         archive: "归档",
         closeTerminalTitle: "关闭终端？",
         closeTerminalMessage: "此终端中任何正在运行的进程都会立即停止。",
+        rememberChoice: "记住此选择",
+        closeAndDontAskAgain: "关闭并不再询问",
         archiveRunningAgentTitle: "归档正在运行的智能体？",
         archiveRunningAgentMessage: "此智能体仍在运行。归档会停止该智能体并关闭标签。",
         closeTabsLeftTitle: "关闭左侧标签？",
@@ -1022,6 +1025,11 @@ export const zhCN: TranslationResources = {
           pending: "正在提交...",
           success: "已提交",
         },
+        commitAndPush: {
+          label: "提交并推送",
+          pending: "正在 提交并推送...",
+          success: "已 提交并推送",
+        },
         pull: {
           label: "拉取",
           pending: "正在拉取...",
@@ -1036,6 +1044,24 @@ export const zhCN: TranslationResources = {
           label: "拉取并推送",
           pending: "正在拉取并推送...",
           success: "已拉取并推送",
+        },
+        resetToUpstream: {
+          label: "重置到 origin",
+          pending: "正在重置...",
+          success: "已重置到 origin",
+          confirmTitle: "重置到 origin？",
+          confirmMessage:
+            "此分支和其 上游 都有变更。重置会丢弃你的本地 提交 和所有未 提交 的变更，并使此分支与 上游 一致。",
+          confirm: "重置",
+        },
+        forcePush: {
+          label: "强制推送 到 origin",
+          pending: "正在强制推送...",
+          success: "已强制推送",
+          confirmTitle: "强制推送 到 origin？",
+          confirmMessage:
+            "此分支和其 上游 都有变更。强制推送 会用你的本地 提交 替换 上游 分支，并移除只存在于 上游 的 提交。如果 上游 在上次 获取 后有变化，推送会被拒绝。",
+          confirm: "强制推送",
         },
         viewPr: "查看 PR",
         createPr: {
@@ -1089,6 +1115,7 @@ export const zhCN: TranslationResources = {
           pullDirty: "有本地变更时无法拉取，请先提交或贮藏（stash）",
           pullUpToDate: "无法拉取，因为此分支已是最新",
           pushNoRemote: "此处无法推送，因为此分支尚未连接到远程仓库",
+          commitAndPushNoRemote: "此处无法提交并推送，因为此分支尚未连接到远程仓库",
           pushBehind: "暂时无法推送，因为需要先拉取更新的变更",
           pushNothing: "无法推送，因为没有新的内容可发送",
           pushUpstreamGone: "无法推送，因为此分支跟踪的分支已不存在",
@@ -1119,9 +1146,12 @@ export const zhCN: TranslationResources = {
         },
         toasts: {
           failedCommit: "提交失败",
+          failedCommitAndPush: "提交并推送失败",
           failedPull: "拉取失败",
           failedPush: "推送失败",
           failedPullAndPush: "拉取并推送失败",
+          failedResetToUpstream: "重置到 origin 失败",
+          failedForcePush: "强制推送失败",
           failedCreatePr: "创建 PR 失败",
           failedMergePr: "合并 PR 失败",
           failedEnableAutoMerge: "启用自动合并失败",
@@ -1217,6 +1247,10 @@ export const zhCN: TranslationResources = {
         openIn: "在 {{target}} 中打开工作区",
         openFileIn: "在 {{target}} 中打开 {{fileName}}",
         failedOpen: "打开工作区失败",
+        failedOpenFile: "无法打开文件",
+        setUp: "设置…",
+        setUpRemoteHost: "设置在编辑器中打开此主机",
+        setUpToast: "要在编辑器中打开 {{host}}，请在“在编辑器中打开”下设置它的 SSH 主机。",
       },
       pr: {
         actions: {
@@ -1335,6 +1369,7 @@ export const zhCN: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection: "部分所选标签已不存在。请移除这些标签以继续。",
     title: "标签",
     unlabelled: "无标签",
     create: "新建标签",
@@ -1905,6 +1940,11 @@ export const zhCN: TranslationResources = {
   startup: {
     errorTitle: "出现问题",
     errorDescription: "本地服务器启动失败。如果持续发生，请在 GitHub 报告问题并附上下方日志。",
+    status: {
+      connecting: "正在连接 Paseo daemon…",
+      loadingWorkspaces: "正在加载你的工作区…",
+      opening: "正在用 Paseo 打开此文件夹…",
+    },
     logs: {
       loading: "正在加载守护进程日志...",
       unavailable: "没有可用的守护进程日志。",
@@ -2754,6 +2794,7 @@ export const zhCN: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "图片",
+          video: "视频",
           source: "源代码",
         },
       },
@@ -2761,6 +2802,7 @@ export const zhCN: TranslationResources = {
       loading: "正在加载文件...",
       noPreview: "没有可用预览",
       binaryPreviewUnavailable: "二进制预览不可用",
+      videoPlaybackFailed: "无法播放此视频。文件可能已损坏，或此设备不支持其格式。",
       tooLargeToDisplay: "此文件过大，无法显示",
       documentUnsupported: "无法在此设备上显示 {{type}} 文件",
       failedToLoad: "加载文件失败",
@@ -3328,6 +3370,10 @@ export const zhCN: TranslationResources = {
         description: "内置终端缓冲区保留的行数",
         accessibilityLabel: "终端回滚行数",
       },
+      confirmTerminalClose: {
+        label: "关闭终端前确认",
+        description: "关闭终端标签前先询问",
+      },
       autoExpandReasoning: {
         label: "始终展开推理过程",
         description: "默认情况下完全展开 AI 的思考和推理过程",
@@ -3577,6 +3623,8 @@ export const zhCN: TranslationResources = {
         closePane: "关闭窗格",
         newTerminal: "新建终端",
         searchFiles: "搜索文件",
+        historyBack: "后退历史记录",
+        historyForward: "前进历史记录",
         toggleCommandCenter: "切换命令中心",
         showArchived: "显示已归档",
         showKeyboardShortcuts: "显示键盘快捷键",
@@ -3680,6 +3728,21 @@ export const zhCN: TranslationResources = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "在编辑器中打开",
+        info: "“在编辑器中打开”会启动本机安装的编辑器。当守护进程运行在另一台机器上时，编辑器通过 SSH 访问它：VS Code 和 Cursor 使用 Remote-SSH，Zed 使用 ssh:// 地址。",
+        sshHost: {
+          label: "SSH 主机",
+          hint: "让本机的编辑器通过 SSH 打开此主机上的文件",
+          notSet: "未设置",
+          editLabel: "编辑 SSH 主机",
+          modalTitle: "SSH 主机",
+          modalHint: "通常是你 ~/.ssh/config 中的别名，例如 my-dev-host。留空则关闭此功能。",
+          placeholder: "输入 SSH 主机别名",
+          save: "保存",
+          invalid: "请使用单个 SSH 主机，不能包含空格或斜杠。",
         },
       },
       notFound: "主机未找到",
