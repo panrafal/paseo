@@ -137,6 +137,14 @@ export interface UsageSourceRegistration {
    * milliseconds. Defaults to five minutes (`300_000`). Ignored when `refresh` is `"manual"`.
    */
   cacheTtlMs?: number;
+  /**
+   * How long usage an agent observed while working stands in for `fetch`, in milliseconds. Within
+   * that time an observation answers every request for the account, an explicit refresh included,
+   * and it is reported even when nothing was fetched before. Limits the observation does not name
+   * keep their last value until they reset. When absent, observations only update a fetched report
+   * and never delay the next fetch.
+   */
+  observationTtlMs?: number;
   /** Accounts for this scope only. The same key in any scope identifies the same account. */
   discover(scope: UsageScope): Promise<UsageAccount[]>;
   /** Re-reads the login store; never writes it. */

@@ -41,29 +41,49 @@ async function json(file: string, value: unknown) {
   await writeFile(file, JSON.stringify(value));
 }
 
+/** Signs Claude Code in to an account, the way it records it in its config file. */
+async function claudeLogin(directory: string, account: string, organization = "org") {
+  await json(path.join(directory, ".claude.json"), {
+    oauthAccount: { accountUuid: account, organizationUuid: organization },
+  });
+}
+
+/** Source of a Claude usage reader that answers without starting Claude Code. */
+function claudeReader(usedPct: Record<string, number> = {}): string {
+  return `import { readFileSync } from 'node:fs';
+async function readUsage({ home, configDir }) {
+  const config = JSON.parse(readFileSync((configDir ?? home) + '/.claude.json', 'utf8'));
+  const usedPct = ${JSON.stringify(usedPct)}[config.oauthAccount.accountUuid] ?? 10;
+  return { available: true, rateLimits: { five_hour: { utilization: usedPct } } };
+}`;
+}
+
 interface InjectedUsageSourcesOptions {
   root: string;
   lookup: { home: string; env: Record<string, string> };
-  /** Source of an `async function fetchApi(url, init)` the readers call instead of the network. */
-  fetchApi: string;
+  /** Source of an `async function fetchApi(url, init)` Codex's reader calls instead of the network. */
+  fetchApi?: string;
+  /** Session percent per Claude account; 10 when not listed. */
+  claudeUsedPct?: Record<string, number>;
   /** Optional NDJSON file path where each source logs every scope passed to discover(). */
   scopeLogPath?: string;
 }
 
 const SOURCE_PROVIDERS = {
-  claude: ["claude", "pi", "omp"],
+  claude: ["claude"],
   codex: ["codex", "opencode", "pi", "omp"],
 } as const;
 
 const SOURCE_LOCATOR_ENV_KEYS = {
-  claude: ["CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "PI_CODING_AGENT_DIR"],
+  claude: ["CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR"],
   codex: ["CODEX_HOME", "OPENCODE_DB", "PI_CODING_AGENT_DIR"],
 } as const;
 
 async function injectedUsageSources({
   root,
   lookup,
-  fetchApi,
+  fetchApi = "async function fetchApi() { throw new Error('Unexpected request'); }",
+  claudeUsedPct,
   scopeLogPath,
 }: InjectedUsageSourcesOptions): Promise<BuiltinPluginLoader> {
   const plugins = path.join(root, "plugins");
@@ -82,7 +102,7 @@ import { appendFile } from 'node:fs/promises';
 import { inputSchema } from './shared/input.js';
 import { discover, fetchUsage } from './server/usage.js';
 const lookup = { home: ${JSON.stringify(lookup.home)}, env: ${JSON.stringify(lookup.env)}, platform: 'linux' };
-${fetchApi}
+${source === "claude" ? claudeReader(claudeUsedPct) : fetchApi}
 export default function contribute(server) {
   server.registerUsageSource({
     id: '${source}',
@@ -92,10 +112,10 @@ export default function contribute(server) {
     input: inputSchema,
     discover: async (scope) => {
       ${recordScope}
-      return discover(scope, lookup${source === "claude" ? ", fetchApi" : ""});
+      return discover(scope, lookup);
     },
     provider: '${source}',
-    fetch: (input) => fetchUsage(inputSchema.parse(input), fetchApi, lookup),
+    fetch: (input) => fetchUsage(inputSchema.parse(input), ${source === "claude" ? "readUsage" : "fetchApi, lookup"}),
   });
   return () => {};
 }
@@ -113,6 +133,8 @@ const API_HOST_ENV = [
   "CLAUDE_CODE_USE_BEDROCK",
   "CLAUDE_CODE_USE_VERTEX",
   "CLAUDE_CODE_USE_FOUNDRY",
+  "CLAUDE_CONFIG_DIR",
+  "CLAUDE_SECURESTORAGE_CONFIG_DIR",
   "CODEX_API_KEY",
   "CODEX_ACCESS_TOKEN",
   "OPENAI_BASE_URL",
@@ -281,9 +303,7 @@ test("built-in sources deduplicate cross-harness accounts and fall back without 
     "openai-codex": { type: "oauth", access: "fixture-pi-codex", accountId: "chatgpt-one" },
     anthropic: { type: "oauth", access: "fixture-pi-claude" },
   });
-  await json(path.join(home, ".claude", ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude" },
-  });
+  await claudeLogin(home, "claude-one", "org-one");
   const dbPath = path.join(home, ".omp", "agent", "agent.db");
   await mkdir(path.dirname(dbPath), { recursive: true });
   const { DatabaseSync } = await import("node:sqlite");
@@ -321,17 +341,15 @@ import { discover, fetchUsage } from './server/usage.js';
 const lookup = { home: ${JSON.stringify(home)}, env: ${JSON.stringify(env)}, platform: 'linux' };
 async function fetchApi(url, init) {
   const token = new Headers(init.headers).get('Authorization');
-  if (String(url).endsWith('/profile')) {
-    return new Response(JSON.stringify({ account: { uuid: 'claude-one' }, organization: { uuid: 'org-one' } }));
-  }
   if (token === 'Bearer fixture-revoked') return new Response(null, { status: 401 });
-  const used = { 'Bearer fixture-codex': 11, 'Bearer fixture-opencode': 22, 'Bearer fixture-opencode-db': 23, 'Bearer fixture-pi-codex': 33, 'Bearer fixture-omp-codex': 44, 'Bearer fixture-omp-claude': 66, 'Bearer fixture-pi-claude': 77 }[token] || 55;
-  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: used } }, five_hour: { utilization: used } }));
+  const used = { 'Bearer fixture-codex': 11, 'Bearer fixture-opencode': 22, 'Bearer fixture-opencode-db': 23, 'Bearer fixture-pi-codex': 33, 'Bearer fixture-omp-codex': 44 }[token];
+  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: used } } }));
 }
+${source === "claude" ? claudeReader({ "claude-one": 55 }) : ""}
 export default function contribute(server) {
   server.registerUsageSource({ id: '${source}', label: '${source}', input: inputSchema,
-    discover: (scope) => discover(scope, lookup${source === "claude" ? ", fetchApi" : ""}),
-    fetch: (input) => fetchUsage(inputSchema.parse(input), fetchApi, lookup),
+    discover: (scope) => discover(scope, lookup),
+    fetch: (input) => fetchUsage(inputSchema.parse(input), ${source === "claude" ? "readUsage" : "fetchApi, lookup"}),
   });
   return () => {};
 }
@@ -353,16 +371,6 @@ export default function contribute(server) {
     expect(first.find((entry) => entry.sourceId === "codex")?.report.windows[0]?.usedPct).toBe(11);
     expect(first.find((entry) => entry.sourceId === "claude")?.report.windows[0]?.usedPct).toBe(55);
     expect(JSON.stringify(first)).not.toContain("fixture-");
-    await json(path.join(home, ".claude", ".credentials.json"), {
-      claudeAiOauth: { accessToken: "fixture-revoked" },
-    });
-    const claudeFallback = (
-      await client.listUsageReports({
-        reportIds: ["claude:claude-one.org-one"],
-        forceRefresh: true,
-      })
-    ).reports;
-    expect(claudeFallback[0]?.report.windows[0]?.usedPct).toBe(77);
     await codexToken("fixture-revoked");
     const refresh = async () =>
       (await client.listUsageReports({ reportIds: ["codex:chatgpt-one"], forceRefresh: true }))
@@ -546,7 +554,7 @@ dns.lookup = function(host, ...args) {
     await mkdir(path.join(root, ".codex"));
     await writeFile(
       path.join(root, ".claude", ".credentials.json"),
-      JSON.stringify({ claudeAiOauth: { accessToken: "fixture-claude" } }),
+      JSON.stringify({ claudeAiOauth: { accessToken: "fixture-claude", expiresAt: 9e15 } }),
     );
     await writeFile(
       path.join(root, ".codex", "auth.json"),
@@ -591,7 +599,8 @@ dns.lookup = function(host, ...args) {
           },
         },
       );
-      expect(tunnels).toContain("api.anthropic.com:443");
+      // Paseo must not use Claude Code's token, even when the credentials file is there.
+      expect(tunnels).not.toContain("api.anthropic.com:443");
       expect(tunnels).toContain("chatgpt.com:443");
       expect(tunnels.filter((target) => target === "openrouter.ai:443")).toHaveLength(2);
     } finally {
@@ -904,22 +913,19 @@ test("#3589: host usage lists each enabled custom provider with strict source sc
   vi.stubEnv("OPENAI_API_KEY", "shell-openai-secret");
   const root = await mkdtemp(path.join(os.tmpdir(), "usage-provider-env-"));
   const home = path.join(root, "home");
+  vi.stubEnv("HOME", home);
+  vi.stubEnv("USERPROFILE", home);
   const scopeLogPath = path.join(root, "scopes.ndjson");
   const dir = (name: string) => path.join(root, name);
-  await json(path.join(home, ".claude", ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-default" },
-  });
+  await claudeLogin(home, "default");
   await json(path.join(home, ".codex", "auth.json"), {
     tokens: { access_token: "fixture-codex", account_id: "chatgpt-default" },
   });
   for (const name of ["work", "personal", "same", "off", "oauth", "wrapper"]) {
-    await json(path.join(dir(`claude-${name}`), ".credentials.json"), {
-      claudeAiOauth: { accessToken: `fixture-${name}` },
-    });
+    await claudeLogin(dir(`claude-${name}`), name === "same" ? "default" : name);
   }
-  await json(path.join(dir("claude-stale"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-stale", expiresAt: 1 },
-  });
+  // Signed out: Claude Code keeps the config file but drops the account.
+  await json(path.join(dir("claude-stale"), ".claude.json"), { projects: {} });
   await json(path.join(dir("codex-work"), "auth.json"), {
     tokens: { access_token: "fixture-codex-work", account_id: "chatgpt-work" },
   });
@@ -985,13 +991,10 @@ export default function contribute(server) {
     scopeLogPath,
     fetchApi: `async function fetchApi(url, init) {
   const token = new Headers(init.headers).get('Authorization');
-  if (String(url).endsWith('/profile')) {
-    const uuid = { 'Bearer fixture-work': 'work', 'Bearer fixture-personal': 'personal', 'Bearer fixture-off': 'off', 'Bearer fixture-oauth': 'oauth', 'Bearer fixture-wrapper': 'wrapper' }[token] || 'default';
-    return new Response(JSON.stringify({ account: { uuid }, organization: { uuid: 'org' } }));
-  }
-  const pct = { 'Bearer fixture-work': 24, 'Bearer fixture-personal': 68, 'Bearer fixture-codex-work': 41 }[token] || 10;
-  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: pct } }, five_hour: { utilization: pct } }));
+  const pct = { 'Bearer fixture-codex-work': 41 }[token] || 10;
+  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: pct } } }));
 }`,
+    claudeUsedPct: { work: 24, personal: 68 },
   });
   const daemon = await createTestPaseoDaemon({
     pluginsEnabled: true,
@@ -1095,21 +1098,7 @@ export default function contribute(server) {
       "codex:chatgpt-default": 10,
       "codex:chatgpt-work": 41,
     });
-    expect((await listed("unavailable")).map((entry) => entry.loginErrors)).toEqual([
-      [
-        {
-          harness: "Claude (stale)",
-          report: {
-            status: "unavailable",
-            problem: {
-              kind: "expired",
-              expiresAt: "1970-01-01T00:00:00.001Z",
-              refreshedBy: "claude",
-            },
-          },
-        },
-      ],
-    ]);
+    expect(await listed("unavailable")).toEqual([]);
 
     // Verify strict source scoping and zero secret leakage across all recorded discovery calls.
     const recorded = (await readFile(scopeLogPath, "utf8"))
@@ -1183,18 +1172,10 @@ export default function contribute(server) {
 test("#3589: a provider whose agents talk to another API host has no login in the host list", async () => {
   vi.stubEnv("ANTHROPIC_BASE_URL", "https://llm-proxy.example");
   const root = await mkdtemp(path.join(os.tmpdir(), "usage-provider-host-"));
-  await json(path.join(root, "claude-work", ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-work" },
-  });
+  await claudeLogin(path.join(root, "claude-work"), "work");
   const builtinPlugins = await injectedUsageSources({
     root,
     lookup: { home: path.join(root, "home"), env: {} },
-    fetchApi: `async function fetchApi(url) {
-  if (String(url).endsWith('/profile')) {
-    return new Response(JSON.stringify({ account: { uuid: 'work' }, organization: { uuid: 'org' } }));
-  }
-  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 1 } }, five_hour: { utilization: 1 } }));
-}`,
   });
   const daemon = await createTestPaseoDaemon({
     pluginsEnabled: false,
@@ -1221,12 +1202,12 @@ test("#3589: a provider whose agents talk to another API host has no login in th
 test("#3589: an empty default store and disabled built-in provider do not hide configured accounts", async () => {
   for (const name of API_HOST_ENV) vi.stubEnv(name, undefined);
   const root = await mkdtemp(path.join(os.tmpdir(), "usage-empty-default-"));
+  vi.stubEnv("HOME", path.join(root, "empty-home"));
+  vi.stubEnv("USERPROFILE", path.join(root, "empty-home"));
   const providerOverrides: Record<string, ProviderOverride> = { claude: { enabled: false } };
   for (let i = 0; i < 5; i++) {
     const configDir = path.join(root, `account-${i}`);
-    await json(path.join(configDir, ".credentials.json"), {
-      claudeAiOauth: { accessToken: `fixture-independent-${i}` },
-    });
+    await claudeLogin(configDir, String(i), "independent");
     providerOverrides[`claude-${i}`] = {
       extends: "claude",
       label: `Account ${i}`,
@@ -1236,12 +1217,6 @@ test("#3589: an empty default store and disabled built-in provider do not hide c
   const builtinPlugins = await injectedUsageSources({
     root,
     lookup: { home: path.join(root, "empty-home"), env: {} },
-    fetchApi: `async function fetchApi(url, init) {
-      const token = new Headers(init.headers).get('Authorization');
-      const uuid = token.slice('Bearer fixture-independent-'.length);
-      if (String(url).endsWith('/profile')) return new Response(JSON.stringify({account:{uuid},organization:{uuid:'independent'}}));
-      return new Response(JSON.stringify({five_hour:{utilization:7},seven_day:{utilization:13}}));
-    }`,
   });
   const daemon = await createTestPaseoDaemon({
     pluginsEnabled: false,
@@ -1515,20 +1490,15 @@ test("#11529: stock claude and codex with harmless flags keep local usage while 
   vi.stubEnv("CODEX_HOME", undefined);
   vi.stubEnv("XDG_DATA_HOME", undefined);
   vi.stubEnv("XDG_CONFIG_HOME", undefined);
-  await json(path.join(home, ".claude", ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-default" },
-  });
+  await claudeLogin(home, "default");
   await json(path.join(home, ".codex", "auth.json"), {
     tokens: { access_token: "fixture-codex", account_id: "chatgpt-default" },
   });
   const builtinPlugins = await injectedUsageSources({
     root,
     lookup: { home, env: {} },
-    fetchApi: `async function fetchApi(url) {
-  if (String(url).endsWith('/profile')) {
-    return new Response(JSON.stringify({ account: { uuid: 'default' }, organization: { uuid: 'org' } }));
-  }
-  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 15 } }, five_hour: { utilization: 25 } }));
+    fetchApi: `async function fetchApi() {
+  return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 15 } } }));
 }`,
   });
   const daemon = await createTestPaseoDaemon({
@@ -1583,24 +1553,12 @@ test("documented custom provider configurations discover identical usage account
   vi.stubEnv("PI_CODING_AGENT_DIR", undefined);
 
   const dir = (name: string) => path.join(root, name);
-  await json(path.join(dir("claude-work"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude-work" },
-  });
-  await json(path.join(dir("claude-nightly"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude-nightly" },
-  });
-  await json(path.join(dir("claude-wrapper"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude-wrapper" },
-  });
-  await json(path.join(dir("claude-zai"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude-zai" },
-  });
-  await json(path.join(dir("claude-qwen"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude-qwen" },
-  });
-  await json(path.join(dir("claude-proxy"), ".credentials.json"), {
-    claudeAiOauth: { accessToken: "fixture-claude-proxy" },
-  });
+  await claudeLogin(dir("claude-work"), "claude-work");
+  await claudeLogin(dir("claude-nightly"), "claude-nightly");
+  await claudeLogin(dir("claude-wrapper"), "claude-wrapper");
+  await claudeLogin(dir("claude-zai"), "claude-zai");
+  await claudeLogin(dir("claude-qwen"), "claude-qwen");
+  await claudeLogin(dir("claude-proxy"), "claude-proxy");
   await json(path.join(dir("codex-work"), "auth.json"), {
     tokens: { access_token: "fixture-codex-work", account_id: "chatgpt-work" },
   });
@@ -1618,17 +1576,8 @@ test("documented custom provider configurations discover identical usage account
   const builtinPlugins = await injectedUsageSources({
     root,
     lookup: { home, env: {} },
-    fetchApi: `async function fetchApi(url, init) {
-      const token = new Headers(init.headers).get('Authorization');
-      if (String(url).endsWith('/profile')) {
-        const uuid = {
-          'Bearer fixture-claude-work': 'claude-work',
-          'Bearer fixture-claude-nightly': 'claude-nightly',
-          'Bearer fixture-pi-anthropic': 'pi-tilde',
-        }[token] || 'unexpected';
-        return new Response(JSON.stringify({ account: { uuid }, organization: { uuid: 'org' } }));
-      }
-      return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 12 } }, five_hour: { utilization: 22 } }));
+    fetchApi: `async function fetchApi() {
+      return new Response(JSON.stringify({ rate_limit: { primary_window: { used_percent: 12 } } }));
     }`,
   });
 
@@ -1724,7 +1673,6 @@ test("documented custom provider configurations discover identical usage account
     expect(ids).toEqual([
       "claude:claude-nightly.org",
       "claude:claude-work.org",
-      "claude:pi-tilde.org",
       "codex:chatgpt-nightly",
       "codex:chatgpt-pi-tilde",
       "codex:chatgpt-work",
@@ -1735,3 +1683,82 @@ test("documented custom provider configurations discover identical usage account
     await rm(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+// The fake is a script with a shebang, which Windows cannot start by name.
+test.skipIf(process.platform === "win32")(
+  "the built-in Claude source reads usage through the daemon's Agent SDK, not Claude's API",
+  async () => {
+    for (const name of API_HOST_ENV) vi.stubEnv(name, undefined);
+    const root = await mkdtemp(path.join(os.tmpdir(), "usage-claude-sdk-"));
+    const home = path.join(root, "home");
+    const requestLog = path.join(root, "requests.ndjson");
+    vi.stubEnv("HOME", home);
+    await claudeLogin(home, "account");
+    // A token Paseo must leave alone.
+    await json(path.join(home, ".claude", ".credentials.json"), {
+      claudeAiOauth: { accessToken: "fixture-claude" },
+    });
+    const claude = path.join(root, "bin", "claude");
+    await mkdir(path.dirname(claude), { recursive: true });
+    await writeFile(
+      claude,
+      `#!${process.execPath}
+const { appendFileSync } = require('node:fs');
+if (process.argv.includes('--version')) { console.log('2.1.355 (Claude Code)'); process.exit(0); }
+const answers = {
+  initialize: { commands: [], agents: [], models: [], output_style: 'default', available_output_styles: [], account: { subscriptionType: 'Claude Ultra' } },
+  get_usage: { session: {}, subscription_type: 'max', rate_limits_available: true, behaviors: null, rate_limits: {
+    five_hour: { utilization: 12, resets_at: null },
+    seven_day: { utilization: 34, resets_at: null },
+  } },
+};
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line);
+  const subtype = message.request?.subtype ?? message.type;
+  appendFileSync(${JSON.stringify(requestLog)}, JSON.stringify({ subtype, cwd: process.cwd() }) + '\\n');
+  if (message.type !== 'control_request') return;
+  console.log(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: answers[subtype] ?? {} } }));
+});
+`,
+      { mode: 0o755 },
+    );
+    const network = vi.spyOn(globalThis, "fetch");
+    const daemon = await createTestPaseoDaemon({
+      pluginsEnabled: false,
+      builtinPlugins: new BuiltinPluginLoader(undefined, ["claude-usage-source"]),
+      providerOverrides: { claude: { command: [claude] } },
+    });
+    const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws` });
+    const usageRequests = async () =>
+      (await readFile(requestLog, "utf8").catch(() => ""))
+        .split("\n")
+        .filter((line) => line.includes('"get_usage"')).length;
+    try {
+      await client.connect();
+      const [first] = (await client.listUsageReports()).reports;
+      expect(first).toMatchObject({
+        id: "claude:account.org",
+        report: {
+          status: "available",
+          planLabel: "Ultra",
+          windows: [
+            { id: "five_hour", usedPct: 12 },
+            { id: "weekly", usedPct: 34 },
+          ],
+        },
+      });
+      await client.listUsageReports();
+      expect(await usageRequests()).toBe(1);
+      expect(await readFile(requestLog, "utf8")).not.toContain('"user"');
+      expect(network.mock.calls.filter(([url]) => String(url).includes("anthropic.com"))).toEqual(
+        [],
+      );
+    } finally {
+      network.mockRestore();
+      await client.close();
+      await daemon.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  60_000,
+);
