@@ -3630,6 +3630,16 @@ export class VoiceAssistantWebSocketServer {
     };
   }
 
+  private getWorkspaceLabelFeatures() {
+    // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
+    if (!this.workspaceLabelService) return {};
+    return {
+      workspaceLabels: true as const,
+      workspaceLabelCreation: true as const,
+      ...(this.scheduleService ? { scheduleWorkspaceLabels: true as const } : {}),
+    };
+  }
+
   private buildServerInfoStatusPayload(connection: SessionConnection): ServerInfoStatusPayload {
     const machineKind = getCachedHostMachineKind();
     const session = connection.session;
@@ -3691,8 +3701,7 @@ export class VoiceAssistantWebSocketServer {
         worktreeRefActions: true,
         // COMPAT(directorySync): added in v0.3.x, remove gate after 2027-02-12.
         directorySync: true,
-        // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
-        ...(this.workspaceLabelService ? { workspaceLabels: true } : {}),
+        ...this.getWorkspaceLabelFeatures(),
         // COMPAT(discoveryQuery): added in v0.20.x, remove gate after 2027-06-06.
         discoveryQuery: true,
         terminalCollection: true,

@@ -78,6 +78,13 @@ export function createScheduleInspectRows(schedule: ScheduleRecord): InspectRow[
           },
         ]
       : []),
+    {
+      key: "WorkspaceLabels",
+      value:
+        schedule.target.type === "new-agent"
+          ? (schedule.target.config.workspaceLabels ?? []).join(", ")
+          : "",
+    },
     { key: "Status", value: schedule.status },
     { key: "CreatedAt", value: schedule.createdAt },
     { key: "UpdatedAt", value: schedule.updatedAt },
