@@ -36,6 +36,12 @@ import {
   type ConnectedClientRecord,
 } from "./connected-clients.js";
 import type { TunnelManager } from "./tunnels/index.js";
+import {
+  notifyAgent,
+  resolveAgentAttentionNotification,
+  type AgentAttentionParams,
+  type NotificationClientState,
+} from "./notify.js";
 import { stat } from "node:fs/promises";
 import {
   createWorkspaceBaseBranchService,
@@ -74,11 +80,7 @@ import { getCachedHostMachineKind } from "./host-machine-kind.js";
 import { getHostName } from "./host-name.js";
 import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import type {
-  AgentAttentionEvent,
-  AgentManager,
-  AgentMetricsSnapshot,
-} from "./agent/agent-manager.js";
+import type { AgentManager, AgentMetricsSnapshot } from "./agent/agent-manager.js";
 import type { AgentStorage } from "./agent/agent-storage.js";
 import type { DownloadTokenStore } from "./file-download/token-store.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
@@ -203,12 +205,7 @@ import type { ScriptHealthState } from "./script-health-monitor.js";
 import type { WorkspaceScriptRuntimeStore } from "./workspace-script-runtime-store.js";
 import type { SpeechReadinessSnapshot, SpeechService } from "./speech/speech-runtime.js";
 import type { VoiceCallerContext, VoiceSpeakHandler } from "./voice-types.js";
-import type { ClientPresenceState } from "./agent-attention-policy.js";
 import { createDaemonScopeResolver } from "./session/daemon-scope-resolver.js";
-import {
-  buildAgentAttentionNotificationPayload,
-  findLatestPermissionRequest,
-} from "@getpaseo/protocol/agent-attention-notification";
 import { createGitHubService } from "../services/github-service.js";
 import type { ForgeService } from "../services/forge-service.js";
 import {
@@ -2511,6 +2508,14 @@ export class VoiceAssistantWebSocketServer {
       isSourceLocalClient: (source) => this.isSourceLocalClient(source),
       isSourceOnRelay: (source) => this.isSourceOnRelay(source),
       sourceId: options.sourceId,
+      onNotify: (request) =>
+        notifyAgent({
+          request,
+          agentManager: this.agentManager,
+          agentStorage: this.agentStorage,
+          serverId: this.serverId,
+          broadcastAttention: (params) => this.broadcastAgentAttention(params),
+        }),
       browserToolsBroker: this.browserToolsBroker,
       clientId: options.clientId,
       pluginId: options.pluginId,
@@ -5591,10 +5596,11 @@ export class VoiceAssistantWebSocketServer {
     this.logger.info(loggedMetrics, "ws_runtime_metrics");
   }
 
-  private getClientActivityState(session: Session, source: object): ClientPresenceState {
+  private getClientActivityState(session: Session, source: object): NotificationClientState {
     const activity = session.getClientActivity(source);
     if (!activity) {
       return {
+        deviceType: null,
         appVisible: false,
         focusedAgentId: null,
         focusedTerminalId: null,
@@ -5603,6 +5609,7 @@ export class VoiceAssistantWebSocketServer {
     }
 
     return {
+      deviceType: activity.deviceType,
       appVisible: activity.appVisible,
       focusedAgentId: activity.focusedAgentId,
       focusedTerminalId: activity.focusedTerminalId,
@@ -5651,35 +5658,32 @@ export class VoiceAssistantWebSocketServer {
     });
   }
 
-  private async broadcastAgentAttention(params: AgentAttentionEvent): Promise<void> {
+  private async broadcastAgentAttention(params: AgentAttentionParams): Promise<void> {
     const agent = this.agentManager.getAgent(params.agentId);
-    if (!agent?.workspaceId) {
+    const notification = await resolveAgentAttentionNotification({
+      params,
+      agent,
+      agentManager: this.agentManager,
+      serverId: this.serverId,
+    });
+    if (!notification) {
       return;
     }
     const candidates: Array<[WebSocketLike, SessionConnection]> = [];
     for (const [ws, connection] of this.sessions) {
       if (
-        !(await connection.session.supportsAgentWorkspaceForSource(agent.workspaceId, ws)) ||
+        !(await connection.session.supportsAgentWorkspaceForSource(
+          notification.data.workspaceId,
+          ws,
+        )) ||
         (connection.session.delivery.isModern(ws)
           ? !connection.session.wantsSourceEvent(ws, "agent_attention_required")
-          : !(await connection.session.subscribesToAgent(agent, ws)))
+          : !agent || !(await connection.session.subscribesToAgent(agent, ws)))
       )
         continue;
       candidates.push([ws, connection]);
     }
 
-    const assistantMessage =
-      params.reason === "finished" && params.finishedTurnId !== undefined
-        ? await this.agentManager.getLastAssistantMessage(params.agentId, params.finishedTurnId)
-        : null;
-    const notification = buildAgentAttentionNotificationPayload({
-      reason: params.reason,
-      serverId: this.serverId,
-      workspaceId: agent.workspaceId,
-      agentId: params.agentId,
-      assistantMessage,
-      permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
-    });
     const timestamp = new Date().toISOString();
     const event = {
       type: "agent_attention_required" as const,
@@ -5707,7 +5711,8 @@ export class VoiceAssistantWebSocketServer {
     const { pushed } = await this.notifications.notify({
       event,
       clients,
-      unreadSinceMs: params.attentionTimestamp?.getTime(),
+      urgent: params.urgent,
+      unreadSinceMs: params.reason === "notify" ? undefined : params.attentionTimestamp?.getTime(),
     });
     await pushed;
   }

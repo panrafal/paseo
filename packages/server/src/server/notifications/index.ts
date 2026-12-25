@@ -4,12 +4,13 @@ import type { NotificationPreferencesInput } from "@getpaseo/protocol/notificati
 import type { SessionScope } from "@getpaseo/protocol/session-scope";
 
 import { AccessError } from "../access/index.js";
-import { computeNotificationPlan, type ClientPresenceState } from "../agent-attention-policy.js";
+import { computeNotificationPlan } from "../agent-attention-policy.js";
 import {
   intersectPermissions,
   intersectSessionScopes,
   toWireSessionScope,
 } from "../authorization/index.js";
+import { shouldPushBesideInApp, type NotificationClientState } from "../notify.js";
 import {
   PushChangeNotSavedError,
   type PushNotifications,
@@ -32,7 +33,7 @@ export type PushLogin = Omit<PushSubscriptionAuth, "version">;
 /** A connected client that receives the event. The caller checks that it may. */
 export interface NotificationClient {
   accountId: string;
-  presence: ClientPresenceState;
+  presence: NotificationClientState;
   /** False for a client that follows the event without raising notifications. */
   wantsNotification: boolean;
   deliver(shouldNotify: boolean): void;
@@ -44,6 +45,8 @@ export interface NotificationRequest {
   clients: readonly NotificationClient[];
   /** Since when the agent has waited to be read. Each account hears of one unread finish once. */
   unreadSinceMs?: number;
+  /** Pushes to every account's phones, even while someone is looking at the target. */
+  urgent?: boolean;
 }
 
 export interface NotificationOutcome {
@@ -93,8 +96,8 @@ export class Notifications {
    * when that decides whether anybody was told, and never for the pushes themselves.
    */
   async notify(request: NotificationRequest): Promise<NotificationOutcome> {
-    const { event, clients } = request;
-    const content = notificationContentOf(event);
+    const { event, clients, urgent } = request;
+    const content = notificationContentOf(event, urgent);
     const unreadFinish = unreadFinishOf(request);
     const nowMs = Date.now();
     const candidates: PushRegistration[] = [];
@@ -107,11 +110,16 @@ export class Notifications {
         allStates: account.clients.map((client) => client.presence),
         focusTarget: content.focusTarget,
         pushEligible: content.pushEligible,
+        forcePush: urgent,
         nowMs,
       });
       if (plan.suppressedByFocus) someoneWatching = true;
       if (plan.inAppRecipientIndex !== null) {
-        notified.add(account.clients[plan.inAppRecipientIndex]);
+        const recipient = account.clients[plan.inAppRecipientIndex];
+        notified.add(recipient);
+        if (!plan.shouldPush && pushesBesideInApp(event, recipient)) {
+          candidates.push(...account.phones);
+        }
         if (unreadFinish) this.unreadFinishes.markHeard(accountId, unreadFinish);
       }
       if (plan.shouldPush) candidates.push(...account.phones);
@@ -337,6 +345,13 @@ export class Notifications {
       this.logger.warn({ err, kind }, "Failed to send push notification");
     }
   }
+}
+
+function pushesBesideInApp(event: NotificationEvent, recipient: NotificationClient): boolean {
+  return (
+    event.type === "agent_attention_required" &&
+    shouldPushBesideInApp(event.payload.reason, recipient.presence)
+  );
 }
 
 function unreadFinishOf({ event, unreadSinceMs }: NotificationRequest): UnreadFinish | undefined {

@@ -50,5 +50,7 @@ export function subscribeAgentAttention(input: {
 function toAttentionEvent(message: SessionOutboundMessage): PaseoAgentAttentionEvent | null {
   if (message.type !== "agent_attention_required") return null;
   const { agentId, reason, timestamp } = message.payload;
+  // A message sent with `paseo notify` says nothing about the agent's own state.
+  if (reason === "notify") return null;
   return { type: "attention", agentId, reason, timestamp };
 }

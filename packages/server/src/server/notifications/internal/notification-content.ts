@@ -4,6 +4,7 @@ import {
   type AttentionFocusTarget,
 } from "../../agent-attention-policy.js";
 import type { SessionOutboundMessage } from "../../messages.js";
+import { buildAttentionPushPayload } from "../../notify.js";
 import type { PushPayload } from "../../push/index.js";
 
 type Event<Type extends SessionOutboundMessage["type"]> = Extract<
@@ -30,7 +31,10 @@ interface NotificationContent {
 }
 
 /** Derives everything about a notification from its event, so what is authorized is what is sent. */
-export function notificationContentOf(event: NotificationEvent): NotificationContent {
+export function notificationContentOf(
+  event: NotificationEvent,
+  urgent?: boolean,
+): NotificationContent {
   switch (event.type) {
     case "agent_attention_required": {
       const { agentId, reason, notification } = event.payload;
@@ -38,7 +42,7 @@ export function notificationContentOf(event: NotificationEvent): NotificationCon
         focusTarget: { kind: "agent", id: agentId },
         pushEligible: isPushEligibleAttentionReason(reason),
         kind: { kind: "agent", reason },
-        push: notification,
+        push: buildAttentionPushPayload({ notification, urgent }),
       };
     }
     case "terminal_attention_required": {
