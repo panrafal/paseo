@@ -164,6 +164,19 @@ Attached subagents created with `create_agent` start with a durable subscription
 `send_agent_prompt` never changes subscriptions and returns `subscribed: true | false`; call `subscribe_agent` if you want updates from an unsubscribed agent, and `unsubscribe_agent` to stop receiving them.
 Finish your turn and wait for notifications instead of polling.
 
+## Notify the human
+
+Use the CLI to send a notification whose tap opens your agent:
+
+```bash
+paseo notify "The build is ready to review"
+paseo notify "Production checks failed" --title "Maintenance bot" --urgent
+```
+
+`PASEO_AGENT_ID` identifies you; `--agent <id>` overrides it. Use `--urgent` when
+the phone must receive a push even while a desktop client is active. Repeating
+is your responsibility. There is no notify MCP tool.
+
 ## CLI semantics
 
 The CLI and tools use the same ownership semantics even where their syntax differs:
