@@ -24,6 +24,7 @@ import { useOpenOutsideWorkspaceFolder } from "@/workspace/open-in-file-manager/
 import type { TerminalLocalFileLinkTarget } from "@/components/terminal-emulator-contract";
 import type { OpenFileDisposition } from "@/workspace/file-open";
 import { createInlinePathOpener } from "@/assistant-file-links";
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 
 // The pane pulls in xterm, so it loads the first time a terminal tab renders instead of
 // shipping in the entry bundle.
@@ -129,15 +130,16 @@ function TerminalPanel() {
     },
     [active, pathOpener],
   );
+  const showFileExplorer = getWorkspaceSurfaceConfig().showFileExplorer;
   const handleOpenFileExplorer = useCallback(() => {
-    if (!workspaceDirectory) {
+    if (!showFileExplorer || !workspaceDirectory) {
       return;
     }
     showExplorerSidebar({
       isCompact,
       workspaceKey: workspace.key,
     });
-  }, [isCompact, workspace.key, workspaceDirectory]);
+  }, [isCompact, showFileExplorer, workspace.key, workspaceDirectory]);
   const handleOpenBrowserUrl = useCallback(
     (url: string) => openUrlInWorkspaceBrowser({ serverId, workspaceId, url }),
     [serverId, workspaceId],

@@ -1,3 +1,4 @@
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 import { Fragment, memo, useMemo, type ReactNode } from "react";
 import { SidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -61,6 +62,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
       ),
     [actionsInBar, workspace, menuActions],
   );
+  const showGitChanges = getWorkspaceSurfaceConfig().showGitChanges;
   const trailing = useMemo(
     () => (
       // Its menus and pending actions belong to the workspace they were opened from.
@@ -77,11 +79,11 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
               activeFile={activeFile}
               hideLabels
             />
-            <WorkspaceGitActions
+            {showGitChanges ? <WorkspaceGitActions
               serverId={serverId}
               workspaceId={workspaceId}
               cwd={workspaceDirectory}
-            />
+            /> : null}
             {actionsInBar ? null : explorerAction}
           </>
         ) : null}
@@ -97,6 +99,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
       workspaceDirectory,
       activeFile,
       explorerAction,
+      showGitChanges,
     ],
   );
 

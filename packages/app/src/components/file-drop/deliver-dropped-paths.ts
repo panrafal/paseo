@@ -46,7 +46,7 @@ export async function deliverDroppedPaths(input: {
   }
 
   if (sink.onGenericFiles) {
-    sink.onGenericFiles([...items]);
+    sink.onGenericFiles([...items], "attach");
   }
 
   const onFiles = sink.onFiles;

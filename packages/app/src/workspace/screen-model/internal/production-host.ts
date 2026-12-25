@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { resolveTerminalProfileLaunch } from "@getpaseo/protocol/terminal-profiles";
-import { getIsElectron } from "@/constants/platform";
+import { getIsElectron, getIsVscode } from "@/constants/platform";
 import { createWorkspaceBrowser, getBrowserRecord } from "@/desktop/browser/store";
 import { queryClient } from "@/data/query-client";
 import { i18n } from "@/i18n/i18next";
@@ -26,6 +26,9 @@ import {
   openPreferredWorkspaceTarget,
   openWorkspaceTargetBeside,
 } from "@/workspace-tabs/open-beside";
+import { openDesktopTarget } from "@/workspace/desktop-open-targets";
+import { normalizeWorkspaceFileLocation, resolveWorkspaceFilePaths } from "@/workspace/file-open";
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 import type { WorkspaceHostPort, WorkspaceTerminalListTarget } from "./host";
 
 const PRODUCTION_TAB_CLOSE_HOST = {
@@ -184,6 +187,7 @@ export function createWorkspaceHostPort(input: {
   reportCopy: WorkspaceHostPort["reportCopy"];
   reportTerminal: WorkspaceHostPort["terminals"]["notify"];
   reportScriptFailure: WorkspaceHostPort["scripts"]["notifyFailure"];
+  reportFileFailure?: (message: string) => void;
 }): WorkspaceHostPort {
   return {
     layout: useWorkspaceLayoutStore,
@@ -203,9 +207,44 @@ export function createWorkspaceHostPort(input: {
     terminals: { ...PRODUCTION_TERMINALS, notify: input.reportTerminal },
     scripts: { ...PRODUCTION_SCRIPTS, notifyFailure: input.reportScriptFailure },
     renames: PRODUCTION_RENAMES,
-    browsers: { isSupported: getIsElectron, create: createBrowser },
-    explorer: { toggle: toggleExplorerSidebar, openView: openExplorerSidebarView },
+    browsers: {
+      isSupported: () => getWorkspaceSurfaceConfig().showBrowser && getIsElectron(),
+      create: createBrowser,
+    },
+    explorer: {
+      toggle(command) {
+        if (getWorkspaceSurfaceConfig().showFileExplorer) toggleExplorerSidebar(command);
+      },
+      openView(command) {
+        const { showFileExplorer, showGitChanges } = getWorkspaceSurfaceConfig();
+        if (command.view === "changes" ? showGitChanges : showFileExplorer) {
+          openExplorerSidebarView(command);
+        }
+      },
+    },
     openTarget: {
+      openExternalFile(location, directory) {
+        if (!getIsVscode()) return false;
+        const normalized = normalizeWorkspaceFileLocation(location);
+        const file = normalized && directory
+          ? resolveWorkspaceFilePaths({ path: normalized.path, workspaceRoot: directory })
+          : null;
+        const message = i18n.t("workspace.git.openInEditor.failedOpenFile");
+        if (!file || !normalized || !directory) {
+          input.reportFileFailure?.(message);
+          return true;
+        }
+        void openDesktopTarget({
+          editorId: "vscode-self",
+          workspacePath: directory,
+          filePath: file.absolutePath,
+          ...(normalized.lineStart !== undefined ? { line: normalized.lineStart } : {}),
+          ...(normalized.lineEnd !== undefined ? { lineEnd: normalized.lineEnd } : {}),
+        }).catch((error: unknown) => {
+          input.reportFileFailure?.(error instanceof Error ? error.message : message);
+        });
+        return true;
+      },
       preferred: openPreferredWorkspaceTarget,
       beside: openWorkspaceTargetBeside,
       preview: openPreferredWorkspacePreview,

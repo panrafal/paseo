@@ -2,7 +2,7 @@ import { selectWorkspaceBucket, type SessionAgentIndex } from "@/stores/session-
 import type { Agent } from "@/stores/session-store";
 import type { WorkspaceTabSnapshot } from "@/stores/workspace-layout-actions";
 import { isWorkspaceRootAgent } from "@/subagents/policies";
-import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
+import { normalizeWorkspaceOpaqueId, normalizeWorkspacePath } from "@/utils/workspace-identity";
 
 /** The agents another workspace on this host owns. */
 export class ForeignAgentIds {
@@ -72,6 +72,7 @@ function emptyVisibility(): WorkspaceAgentVisibility {
 export function deriveWorkspaceAgentVisibility(input: {
   session: AgentVisibilitySession | undefined;
   workspaceId: string | null | undefined;
+  workspaceDirectory?: string | null | undefined;
 }): WorkspaceAgentVisibility {
   const { session } = input;
   const workspaceId = normalizeWorkspaceOpaqueId(input.workspaceId);
@@ -82,12 +83,24 @@ export function deriveWorkspaceAgentVisibility(input: {
 
   const activeAgentIds = new Set<string>();
   const autoOpenCandidates: Agent[] = [];
-  for (const agent of selectWorkspaceBucket(agentIndex, workspaceId)?.values() ?? []) {
+  function addVisibleAgent(agent: Agent) {
     if (!agent.archivedAt) {
       // A background agent stays active so a tab opened by id isn't pruned, but never auto-opens.
       activeAgentIds.add(agent.id);
       if (shouldAutoOpenAgent({ agent, agents, agentDetails })) {
         autoOpenCandidates.push(agent);
+      }
+    }
+  }
+  for (const agent of selectWorkspaceBucket(agentIndex, workspaceId)?.values() ?? []) {
+    addVisibleAgent(agent);
+  }
+  const workspaceDirectory = normalizeWorkspacePath(input.workspaceDirectory);
+  if (workspaceDirectory !== null) {
+    // COMPAT(legacyAgentWorkspaceId): added 2026-06-18, remove after 2026-12-18 once daemon/storage floor always stamps workspaceId.
+    for (const agent of selectWorkspaceBucket(agentIndex, "")?.values() ?? []) {
+      if (normalizeWorkspacePath(agent.cwd) === workspaceDirectory) {
+        addVisibleAgent(agent);
       }
     }
   }
@@ -133,8 +146,11 @@ interface AgentMapsSnapshot {
 export function createWorkspaceAgentVisibilitySelector(input: {
   serverId: string;
   workspaceId: string | null | undefined;
+  workspaceDirectory?: string | null | undefined;
 }): (state: AgentMapsSnapshot) => WorkspaceAgentVisibility {
   const workspaceId = normalizeWorkspaceOpaqueId(input.workspaceId);
+  const workspaceDirectory = normalizeWorkspacePath(input.workspaceDirectory);
+  let previousUnownedBucket: ReadonlyMap<string, Agent> | undefined;
   let previousBucket: ReadonlyMap<string, Agent> | undefined;
   let previousOwnership: object | undefined;
   let previousAgentDetails: ReadonlyMap<string, Agent> | undefined;
@@ -144,18 +160,24 @@ export function createWorkspaceAgentVisibilitySelector(input: {
     const session = state.sessions[input.serverId];
     const bucket =
       session && workspaceId ? selectWorkspaceBucket(session.agentIndex, workspaceId) : undefined;
+    const unownedBucket =
+      session && workspaceId && workspaceDirectory !== null
+        ? selectWorkspaceBucket(session.agentIndex, "")
+        : undefined;
     const ownership = session?.agentIndex.ownership;
     const agentDetails = session?.agentDetails;
     if (
       previousVisibility &&
       bucket === previousBucket &&
+      unownedBucket === previousUnownedBucket &&
       ownership === previousOwnership &&
       agentDetails === previousAgentDetails
     ) {
       return previousVisibility;
     }
 
-    const visibility = deriveWorkspaceAgentVisibility({ session, workspaceId });
+    const visibility = deriveWorkspaceAgentVisibility({ session, workspaceId, workspaceDirectory });
+    previousUnownedBucket = unownedBucket;
     previousBucket = bucket;
     previousOwnership = ownership;
     previousAgentDetails = agentDetails;
