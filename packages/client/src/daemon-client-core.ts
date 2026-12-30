@@ -7541,6 +7541,14 @@ export class DaemonClientCore {
     });
   }
 
+  async checkoutResetToUpstream(
+    cwd: string,
+  ): Promise<CorrelatedResponsePayload<"checkout.reset_to_upstream.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"checkout.reset_to_upstream.response">({
+      message: { type: "checkout.reset_to_upstream.request", cwd },
+    });
+  }
+
   private assertUploadTransportConnected(uploadTransport: DaemonTransport | null): void {
     if (this.transport !== uploadTransport || this.connectionState.status !== "connected") {
       throw new DaemonConnectionError("Connection changed during file upload");

@@ -1107,6 +1107,15 @@ export const ru: TranslationResources = {
           pending: "Публикация...",
           success: "Опубликовано",
         },
+        resetToUpstream: {
+          label: "Сбросить к origin",
+          pending: "Сброс...",
+          success: "Сброшено к origin",
+          confirmTitle: "Сбросить к origin?",
+          confirmMessage:
+            "Изменились и эта ветка, и её upstream. Сброс удалит локальные коммиты и незакоммиченные изменения, и ветка станет такой же, как upstream.",
+          confirm: "Сбросить",
+        },
         forcePush: {
           label: "Принудительный push",
           pending: "Выполняется push...",
@@ -1210,6 +1219,7 @@ export const ru: TranslationResources = {
         toasts: {
           failedFetch: "Не удалось выполнить fetch",
           failedSync: "Не удалось синхронизировать",
+          failedResetToUpstream: "Не удалось сбросить к origin",
           failedForcePush: "Не удалось выполнить принудительный push",
           failedCommitAndPush: "Не удалось выполнить commit и push",
           failedCommitPushAndCreatePr: "Не удалось выполнить commit, push и создать PR",

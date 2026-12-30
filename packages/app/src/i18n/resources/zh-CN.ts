@@ -1083,6 +1083,15 @@ export const zhCN: TranslationResources = {
           pending: "正在发布...",
           success: "已发布",
         },
+        resetToUpstream: {
+          label: "重置到 origin",
+          pending: "正在重置...",
+          success: "已重置到 origin",
+          confirmTitle: "重置到 origin？",
+          confirmMessage:
+            "此分支和其 上游 都有变更。重置会丢弃你的本地 提交 和所有未 提交 的变更，并使此分支与 上游 一致。",
+          confirm: "重置",
+        },
         forcePush: {
           label: "强制推送",
           pending: "正在推送...",
@@ -1186,6 +1195,7 @@ export const zhCN: TranslationResources = {
         toasts: {
           failedFetch: "获取失败",
           failedSync: "同步失败",
+          failedResetToUpstream: "重置到 origin 失败",
           failedForcePush: "强制推送失败",
           failedCommitAndPush: "提交并推送失败",
           failedCommitPushAndCreatePr: "提交、推送并创建 PR 失败",

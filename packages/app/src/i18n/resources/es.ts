@@ -1092,6 +1092,15 @@ export const es: TranslationResources = {
           pending: "Publicando...",
           success: "Publicado",
         },
+        resetToUpstream: {
+          label: "Restablecer a origin",
+          pending: "Restableciendo...",
+          success: "Restablecido a origin",
+          confirmTitle: "¿Restablecer a origin?",
+          confirmMessage:
+            "Esta rama y su upstream han cambiado. Al restablecer se descartan tus commits locales y los cambios sin confirmar, y la rama queda igual que su upstream.",
+          confirm: "Restablecer",
+        },
         forcePush: {
           label: "Forzar push",
           pending: "Haciendo push...",
@@ -1196,6 +1205,7 @@ export const es: TranslationResources = {
         toasts: {
           failedFetch: "No se pudo hacer fetch",
           failedSync: "No se pudo sincronizar",
+          failedResetToUpstream: "No se pudo restablecer a origin",
           failedForcePush: "No se pudo forzar el push",
           failedCommitAndPush: "No se pudo hacer commit y push",
           failedCommitPushAndCreatePr: "No se pudo hacer commit, push y crear el PR",

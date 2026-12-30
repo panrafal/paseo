@@ -1115,6 +1115,15 @@ export const ar: TranslationResources = {
           pending: "جارٍ النشر...",
           success: "تم النشر",
         },
+        resetToUpstream: {
+          label: "إعادة التعيين إلى origin",
+          pending: "جارٍ إعادة التعيين...",
+          success: "تمت إعادة التعيين إلى origin",
+          confirmTitle: "إعادة التعيين إلى origin؟",
+          confirmMessage:
+            "تغيّر هذا الفرع والفرع المتتبَّع كلاهما. ستؤدي إعادة التعيين إلى حذف الالتزامات المحلية وأي تغييرات غير ملتزم بها، ويصبح هذا الفرع مطابقًا للفرع المتتبَّع.",
+          confirm: "إعادة التعيين",
+        },
         forcePush: {
           label: "دفع إجباري",
           pending: "جارٍ الدفع...",
@@ -1218,6 +1227,7 @@ export const ar: TranslationResources = {
         toasts: {
           failedFetch: "فشل الجلب",
           failedSync: "فشلت المزامنة",
+          failedResetToUpstream: "فشل في إعادة التعيين إلى origin",
           failedForcePush: "فشل الدفع الإجباري",
           failedCommitAndPush: "فشل الإيداع والدفع",
           failedCommitPushAndCreatePr: "فشل الإيداع والدفع وإنشاء PR",

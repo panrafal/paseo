@@ -1088,6 +1088,15 @@ export const ko: TranslationResources = {
           pending: "게시하는 중...",
           success: "게시됨",
         },
+        resetToUpstream: {
+          label: "origin으로 재설정",
+          pending: "재설정 중...",
+          success: "origin으로 재설정함",
+          confirmTitle: "origin으로 재설정할까요?",
+          confirmMessage:
+            "이 브랜치와 업스트림이 모두 변경되었습니다. 재설정하면 로컬 커밋과 커밋하지 않은 변경 사항이 삭제되고 이 브랜치가 업스트림과 같아집니다.",
+          confirm: "재설정",
+        },
         forcePush: {
           label: "강제 푸시",
           pending: "푸시하는 중...",
@@ -1191,6 +1200,7 @@ export const ko: TranslationResources = {
         toasts: {
           failedFetch: "가져오기에 실패했습니다",
           failedSync: "동기화에 실패했습니다",
+          failedResetToUpstream: "origin으로 재설정하지 못했습니다",
           failedForcePush: "강제 푸시에 실패했습니다",
           failedCommitAndPush: "커밋 및 푸시에 실패했습니다",
           failedCommitPushAndCreatePr: "커밋, 푸시 및 PR 생성에 실패했습니다",

@@ -1088,6 +1088,15 @@ export const ptBR: TranslationResources = {
           pending: "Publicando...",
           success: "Publicado",
         },
+        resetToUpstream: {
+          label: "Redefinir para origin",
+          pending: "Redefinindo...",
+          success: "Redefinido para origin",
+          confirmTitle: "Redefinir para origin?",
+          confirmMessage:
+            "Esta branch e o upstream mudaram. Redefinir descarta seus commits locais e as alterações não commitadas, e deixa a branch igual ao upstream.",
+          confirm: "Redefinir",
+        },
         forcePush: {
           label: "Forçar push",
           pending: "Fazendo push...",
@@ -1192,6 +1201,7 @@ export const ptBR: TranslationResources = {
         toasts: {
           failedFetch: "Falha no fetch",
           failedSync: "Falha ao sincronizar",
+          failedResetToUpstream: "Falha ao redefinir para origin",
           failedForcePush: "Falha ao forçar o push",
           failedCommitAndPush: "Falha no commit e push",
           failedCommitPushAndCreatePr: "Falha no commit, push e criação do PR",
