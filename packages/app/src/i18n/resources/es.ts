@@ -945,6 +945,7 @@ export const es: TranslationResources = {
         agentArchived: "Agente archivado",
         agentsArchivedCount: "{{count}} agentes archivados",
         undoArchive: "Deshacer",
+        failedToSaveClosePreference: "No se pudo guardar tu preferencia de cierre de terminal",
       },
       confirmations: {
         unsavedTitle: "Cambios sin guardar",
@@ -961,6 +962,8 @@ export const es: TranslationResources = {
         archive: "Archivo",
         closeTerminalTitle: "¿Cerrar terminal?",
         closeTerminalMessage: "Los procesos en ejecución en esta terminal se detendrán.",
+        rememberChoice: "Recordar esta elección",
+        closeAndDontAskAgain: "Cerrar y no volver a preguntar",
         archiveRunningAgentTitle: "¿Agente de ejecución de archivos?",
         archiveRunningAgentMessage:
           "Este agente todavía está ejecutándose. Archivarlo detendrá al agente y cerrará la pestaña.",
@@ -3563,6 +3566,10 @@ export const es: TranslationResources = {
         label: "Historial de terminal",
         description: "Líneas mantenidas en el búfer de terminal incorporado",
         accessibilityLabel: "Líneas del historial de terminal",
+      },
+      confirmTerminalClose: {
+        label: "Confirmar el cierre de terminales",
+        description: "Preguntar antes de cerrar una pestaña de terminal",
       },
       autoExpandReasoning: {
         label: "Siempre expandir razonamiento",

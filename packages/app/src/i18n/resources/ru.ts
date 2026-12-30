@@ -950,6 +950,7 @@ export const ru: TranslationResources = {
         agentArchived: "Агент архивирован",
         agentsArchivedCount: "Архивировано агентов: {{count}}",
         undoArchive: "Отменить",
+        failedToSaveClosePreference: "Не удалось сохранить настройку закрытия терминала",
       },
       confirmations: {
         unsavedTitle: "Несохранённые изменения",
@@ -970,6 +971,8 @@ export const ru: TranslationResources = {
         archive: "Архивировать",
         closeTerminalTitle: "Закрыть терминал?",
         closeTerminalMessage: "Запущенные в этом терминале процессы остановятся.",
+        rememberChoice: "Запомнить выбор",
+        closeAndDontAskAgain: "Закрыть и больше не спрашивать",
         archiveRunningAgentTitle: "Архивировать работающего агента?",
         archiveRunningAgentMessage:
           "Этот агент всё ещё работает. При архивировании агент будет остановлен, а вкладка закрыта.",
@@ -3627,6 +3630,10 @@ export const ru: TranslationResources = {
         label: "Буфер прокрутки терминала",
         description: "Количество строк, сохраняемых во встроенном буфере терминала",
         accessibilityLabel: "Количество строк в буфере прокрутки терминала",
+      },
+      confirmTerminalClose: {
+        label: "Подтверждать закрытие терминалов",
+        description: "Спрашивать перед закрытием вкладки терминала",
       },
       autoExpandReasoning: {
         label: "Всегда разворачивать размышления",
