@@ -24,10 +24,11 @@ export function createMarkdownStyles(
     compact = false,
     muted = false,
     blockGap,
-  }: { compact?: boolean; muted?: boolean; blockGap: number },
+    preventImageUpscaling = false,
+  }: { compact?: boolean; muted?: boolean; blockGap: number; preventImageUpscaling?: boolean },
 ): MarkdownStylesResult {
   let byVariant = markdownStylesCache.get(theme);
-  const cacheKey = `${compact ? 1 : 0}:${muted ? 1 : 0}:${blockGap}`;
+  const cacheKey = `${compact ? 1 : 0}:${muted ? 1 : 0}:${blockGap}:${preventImageUpscaling ? 1 : 0}`;
   const cached = byVariant?.get(cacheKey);
   if (cached) return cached;
 
@@ -121,7 +122,12 @@ export function createMarkdownStyles(
         borderColor: theme.colors.foregroundMuted,
       },
       inlineImage: { size: paragraph.lineHeight },
-      image: { ...block, height: 320, resizeMode: "contain", borderRadius: 8 },
+      image: {
+        ...block,
+        height: 320,
+        resizeMode: preventImageUpscaling ? "center" : "contain",
+        borderRadius: 8,
+      },
       thematicBreak: { ...block, color: theme.colors.border, height: 1 },
       math: {
         fontSize,
