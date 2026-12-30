@@ -138,7 +138,12 @@ export interface DesktopEventsBridge {
 }
 
 export interface DesktopAgentNavigationBridge {
-  ready?: () => Promise<PaseoInternalLinkTarget | { serverId: string; agentId: string } | null>;
+  ready?: () => Promise<
+    | PaseoInternalLinkTarget
+    | { serverId: string; agentId: string }
+    | { kind: "new-workspace"; route: string }
+    | null
+  >;
 }
 
 export type DesktopBrowserShortcutEvent =

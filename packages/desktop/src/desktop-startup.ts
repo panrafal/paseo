@@ -3,7 +3,7 @@ export interface DesktopStartupDependencies {
   runCliPassthroughIfRequested: () => Promise<boolean>;
   /** Begins reading the shell's environment; whoever needs that environment waits for it. */
   startLoginShellEnv: () => void;
-  acquireSingleInstance: () => boolean;
+  acquireSingleInstance: () => boolean | Promise<boolean>;
   prestartManagedDaemon: () => Promise<void>;
   bootstrapGui: () => Promise<void>;
 }
@@ -14,7 +14,7 @@ export async function runDesktopStartup(deps: DesktopStartupDependencies): Promi
   }
 
   // A launch that hands over to a running Paseo must not start or replace its daemon.
-  if (!deps.acquireSingleInstance()) {
+  if (!(await deps.acquireSingleInstance())) {
     return;
   }
 

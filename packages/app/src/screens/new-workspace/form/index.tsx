@@ -13,6 +13,7 @@ import { StyleSheet } from "react-native-unistyles";
 import type { CheckoutWorktree, TerminalProfile } from "@getpaseo/protocol/messages";
 import { Combobox, type ComboboxOption, type ComboboxProps } from "@/components/ui/combobox";
 import { HostPicker } from "@/components/hosts/host-picker";
+import { hostLabelColorStyle } from "@/hosts/host-badge";
 import { HostStatusIcon } from "@/hosts/host-status-icon";
 import type { LaunchTarget } from "@/new-workspace-launch/target";
 import type { HostProjectListItem } from "@/projects/host-projects";
@@ -137,6 +138,10 @@ export interface NewWorkspaceFormProps {
 
 function hostOptionTestID(serverId: string): string {
   return `new-workspace-host-picker-option-${serverId}`;
+}
+
+function selectedHostValueStyle(host: HostProfile | undefined) {
+  return hostLabelColorStyle(host?.appearance.color ?? "none");
 }
 
 function isProjectSelectable(
@@ -445,8 +450,8 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
   const worktreePicker = useWorktreePicker(isolation, isPending);
   const refPicker = useRefPicker(base, isPending);
 
-  const selectedHostLabel =
-    host.allHosts.find((h) => h.serverId === host.selectedServerId)?.label ?? "Host";
+  const selectedHost = host.allHosts.find((h) => h.serverId === host.selectedServerId);
+  const selectedHostLabel = selectedHost?.label ?? "Host";
   const projectTrigger = useProjectTrigger(project);
   const hostIcon = useCallback(
     ({ backdrop }: FieldTriggerInteractionState) => (
@@ -496,6 +501,7 @@ export function useNewWorkspaceForm(props: NewWorkspaceFormProps): ReactElement 
         tooltip={t("newWorkspace.tooltips.host")}
         icon={hostIcon}
         value={selectedHostLabel}
+        valueStyle={selectedHostValueStyle(selectedHost)}
         onPress={host.open}
         disabled={isPending}
         testID="host-picker-trigger"

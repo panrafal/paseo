@@ -430,6 +430,7 @@ export interface NewWorkspaceRouteOptions {
   noProject?: boolean;
   /** What the composer starts on, written by `formatLaunchTarget`. Omit to use the saved choice. */
   launch?: string;
+  initialPrompt?: string;
 }
 
 function buildNewWorkspaceSearch(options: NewWorkspaceRouteOptions): string {
@@ -455,6 +456,9 @@ function buildNewWorkspaceSearch(options: NewWorkspaceRouteOptions): string {
   }
   if (options.launch) {
     params.set("launch", options.launch);
+  }
+  if (options.initialPrompt) {
+    params.set("q", options.initialPrompt);
   }
   return params.toString();
 }

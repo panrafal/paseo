@@ -128,19 +128,24 @@ import { runDesktopStartup } from "./desktop-startup.js";
 import { registerBrowserAutomationIpc } from "./features/browser-automation/register.js";
 import { BrowserKeyboard } from "./features/browser-keyboard/index.js";
 import type { AppReleaseChannel } from "./features/app-update-types.js";
-import {
-  buildInternalLinkRoute,
-  parseInternalLink,
-  type PaseoInternalLinkTarget,
-} from "@getpaseo/protocol/internal-link";
-import { InternalNavigationInbox, parseInternalLinkFromArgv } from "./agent-navigation.js";
 import { APP_PRIVILEGED_SCHEME, APP_SCHEME, createAppProtocolHandler } from "./app-scheme.js";
+import { InternalNavigationInbox } from "./agent-navigation.js";
+import {
+  buildDesktopNavigationRoute,
+  buildForwardedDeepLinkData,
+  findDesktopDeepLink,
+  parseDesktopDeepLink,
+  readForwardedDeepLink,
+  type DesktopNavigationTarget,
+} from "./desktop-navigation.js";
+import { redactNewWorkspacePromptFromArgv } from "./new-workspace-navigation.js";
 
 let pendingOpenProjectPath = parseOpenProjectPathFromArgv({
   argv: process.argv,
   isDefaultApp: process.defaultApp,
 });
-let pendingInternalNavigation = parseInternalLinkFromArgv(process.argv);
+let pendingDeepLink = findDesktopDeepLink(process.argv);
+let pendingInternalNavigation = parseDesktopDeepLink(pendingDeepLink);
 const hasPendingGuiLaunchRequest = Boolean(pendingOpenProjectPath || pendingInternalNavigation);
 const passthroughCliArgs = hasPendingGuiLaunchRequest
   ? null
@@ -161,7 +166,7 @@ const DESKTOP_WINDOW_CHROME_MODE = resolveDesktopWindowChromeMode({
 });
 const UPDATE_QUIT_DEADLINE_MS = 5_000;
 const pendingBrowserWindowOpenRequests = new PendingBrowserWindowOpenRequests();
-const internalNavigationInbox = new InternalNavigationInbox<PaseoInternalLinkTarget>();
+const internalNavigationInbox = new InternalNavigationInbox<DesktopNavigationTarget>();
 const desktopAttachments = createDesktopAttachmentManager();
 const outputMute = createSystemOutputMuteController({
   platform: process.platform,
@@ -426,10 +431,10 @@ const externalUrlOpener = createExternalUrlOpener({
 // webContents id, so deep-linked windows (second-instance launches, the
 // in-app "Open in new window" action) land on the right project without
 // racing a global.
-let desktopWindowOwner: DesktopWindowOwner<PaseoInternalLinkTarget>;
+let desktopWindowOwner: DesktopWindowOwner<DesktopNavigationTarget>;
 
 if (PASEO_DEBUG) {
-  log.info("[open-project] argv:", process.argv);
+  log.info("[open-project] argv:", redactNewWorkspacePromptFromArgv(process.argv));
   log.info("[open-project] isDefaultApp:", process.defaultApp);
   log.info("[open-project] pendingOpenProjectPath:", pendingOpenProjectPath);
 }
@@ -1057,7 +1062,7 @@ async function createWindow(
   return mainWindow;
 }
 
-function ownedDesktopWindow(win: BrowserWindow): OwnedDesktopWindow<PaseoInternalLinkTarget> {
+function ownedDesktopWindow(win: BrowserWindow): OwnedDesktopWindow<DesktopNavigationTarget> {
   return {
     webContentsId: win.webContents.id,
     isDestroyed: () => win.isDestroyed(),
@@ -1070,7 +1075,7 @@ function ownedDesktopWindow(win: BrowserWindow): OwnedDesktopWindow<PaseoInterna
   };
 }
 
-desktopWindowOwner = createDesktopWindowOwner<PaseoInternalLinkTarget>({
+desktopWindowOwner = createDesktopWindowOwner<DesktopNavigationTarget>({
   async create(input) {
     const win = await createWindow({
       initialRoute: input.initialRoute,
@@ -1085,7 +1090,7 @@ desktopWindowOwner = createDesktopWindowOwner<PaseoInternalLinkTarget>({
     const win = ownedDesktopWindows.focused(BrowserWindow.getFocusedWindow());
     return win ? ownedDesktopWindow(win) : null;
   },
-  navigationRoute: buildInternalLinkRoute,
+  navigationRoute: buildDesktopNavigationRoute,
   deliverNavigation: (webContentsId, target) =>
     internalNavigationInbox.deliverOrQueue(webContentsId, target),
 });
@@ -1095,7 +1100,7 @@ desktopWindowOwner = createDesktopWindowOwner<PaseoInternalLinkTarget>({
 // ---------------------------------------------------------------------------
 
 function receiveInternalDeepLink(input: string): void {
-  const target = parseInternalLink(input);
+  const target = parseDesktopDeepLink(input);
   if (!target) {
     return;
   }
@@ -1107,6 +1112,7 @@ function receiveInternalDeepLink(input: string): void {
     return;
   }
 
+  pendingDeepLink = input;
   pendingInternalNavigation = target;
   void bootstrapComplete.then(() => {
     if (pendingInternalNavigation !== target) {
@@ -1125,30 +1131,38 @@ app.on("open-url", (event, url) => {
   receiveInternalDeepLink(url);
 });
 
-function setupSingleInstanceLock(): boolean {
+async function setupSingleInstanceLock(): Promise<boolean> {
   if (DISABLE_SINGLE_INSTANCE_LOCK) {
     log.info("[single-instance] disabled by PASEO_DISABLE_SINGLE_INSTANCE_LOCK");
     return true;
   }
 
-  const gotLock = app.requestSingleInstanceLock();
+  // macOS delivers open-url before ready, so forward the launch URL with the lock.
+  if (process.platform === "darwin") {
+    await app.whenReady();
+  }
+  const gotLock = app.requestSingleInstanceLock(buildForwardedDeepLinkData(pendingDeepLink));
   if (!gotLock) {
     app.quit();
     return false;
   }
 
-  app.on("second-instance", (_event, commandLine) => {
-    const internalTarget = parseInternalLinkFromArgv(commandLine);
-    if (internalTarget) {
+  app.on("second-instance", (_event, commandLine, _workingDirectory, additionalData) => {
+    const forwarded = readForwardedDeepLink(additionalData);
+    const deepLink =
+      findDesktopDeepLink(commandLine) ?? (parseDesktopDeepLink(forwarded) ? forwarded : null);
+    const target = parseDesktopDeepLink(deepLink);
+    if (target) {
       void bootstrapComplete
-        .then(() => desktopWindowOwner.openOrFocusNavigation(internalTarget))
-        .catch((error) =>
-          log.error("[window] failed to route second-instance internal link", error),
-        );
+        .then(() => desktopWindowOwner.openOrFocusNavigation(target))
+        .catch((error) => log.error("[window] failed to route second-instance internal link", error));
       return;
     }
 
-    log.info("[open-project] second-instance commandLine:", commandLine);
+    log.info(
+      "[open-project] second-instance commandLine:",
+      redactNewWorkspacePromptFromArgv(commandLine),
+    );
     const openProjectPath = parseOpenProjectPathFromArgv({
       argv: commandLine,
       isDefaultApp: false,
@@ -1263,7 +1277,7 @@ async function bootstrap(): Promise<void> {
   pendingInternalNavigation = null;
   await desktopWindowOwner.openPrimary({
     initialRoute: initialInternalNavigation
-      ? buildInternalLinkRoute(initialInternalNavigation)
+      ? buildDesktopNavigationRoute(initialInternalNavigation)
       : null,
     pendingProjectPath: pendingOpenProjectPath,
   });
