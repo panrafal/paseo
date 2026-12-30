@@ -56,3 +56,7 @@ The queue track is the host-owned `agent.queue` synced collection for the open a
 - Send now promotes as `interrupt` only when send behavior is `interrupt`, and as `steer` otherwise.
 - Edit withdraws the row before replacing the draft; if dispatch already started, the draft stays unchanged.
 - Hosts without `server_info.features.agentMessageQueue` omit the queue track and send `queue` as `steer`.
+
+## The subagents track
+
+The track lists managed and provider subagents together, newest first by creation time.
