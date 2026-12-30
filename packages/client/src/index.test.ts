@@ -978,6 +978,86 @@ async function createWorkspaceHandle(features: Record<string, boolean>) {
   return { client, ws, workspace: await creating };
 }
 
+test("workspace handles mark the workspace unread and read", async () => {
+  const { client, ws, workspace } = await createWorkspaceHandle({
+    ownedSubscriptions: true,
+    workspaceMarkUnread: true,
+  });
+
+  const unread = workspace.markUnread();
+  await Promise.resolve();
+  const unreadRequest = parseSentSessionMessage(ws.sent.at(-1));
+  expect(unreadRequest).toMatchObject({
+    type: "workspace.mark_unread.request",
+    workspaceId: "workspace_open",
+  });
+  ws.message(
+    sessionMessage({
+      type: "workspace.mark_unread.response",
+      payload: {
+        requestId: unreadRequest.requestId,
+        workspaceId: "workspace_open",
+        markedAgentId: "agent_done",
+        success: true,
+        error: null,
+      },
+    }),
+  );
+  await expect(unread).resolves.toBeUndefined();
+
+  const nothingToMark = workspace.markUnread();
+  await Promise.resolve();
+  const failedRequest = parseSentSessionMessage(ws.sent.at(-1));
+  ws.message(
+    sessionMessage({
+      type: "workspace.mark_unread.response",
+      payload: {
+        requestId: failedRequest.requestId,
+        workspaceId: "workspace_open",
+        markedAgentId: null,
+        success: false,
+        error: "Workspace has no read agent to mark unread: workspace_open",
+      },
+    }),
+  );
+  await expect(nothingToMark).rejects.toThrow(
+    "Workspace has no read agent to mark unread: workspace_open",
+  );
+
+  const read = workspace.clearAttention();
+  const readRequest = parseSentSessionMessage(ws.sent.at(-1));
+  expect(readRequest).toMatchObject({
+    type: "workspace.clear_attention.request",
+    workspaceId: "workspace_open",
+  });
+  ws.message(
+    sessionMessage({
+      type: "workspace.clear_attention.response",
+      payload: {
+        requestId: readRequest.requestId,
+        workspaceId: "workspace_open",
+        clearedAgentIds: ["agent_done"],
+        results: [],
+        success: true,
+        error: null,
+      },
+    }),
+  );
+  await expect(read).resolves.toBeUndefined();
+  await client.close();
+});
+
+test("marking a workspace unread fails before sending on a host without workspaceMarkUnread", async () => {
+  const { client, ws, workspace } = await createWorkspaceHandle({ ownedSubscriptions: true });
+  const sentBefore = ws.sent.length;
+
+  await expect(workspace.markUnread()).rejects.toThrow(
+    "Update the host to mark workspaces unread.",
+  );
+  expect(ws.sent).toHaveLength(sentBefore);
+  await client.close();
+});
+
 test("a background agent in an existing workspace fails before sending on a host without background agents", async () => {
   const { client, ws, workspace } = await createWorkspaceHandle({
     providerUsageList: true,
@@ -4202,8 +4282,13 @@ const ATTENTION_EVENT: PaseoAgentAttentionEvent = {
   timestamp: "2026-05-16T00:00:00.000Z",
 };
 
-function sendAttention(ws: FakeWebSocket, subscriptionId: string): void {
-  const { type: _type, ...attention } = ATTENTION_EVENT;
+function sendAttention(
+  ws: FakeWebSocket,
+  subscriptionId: string,
+  reason: "permission" | "notify" = "permission",
+): void {
+  const { type: _type, ...rest } = ATTENTION_EVENT;
+  const attention = { ...rest, reason };
   const notification = {
     title: "Agent needs permission",
     body: "Run a command",
@@ -4236,6 +4321,16 @@ test("an attention subscription delivers events without notification fields", as
     requestId: expect.any(String),
   });
 
+  sendAttention(ws, "attention-1");
+
+  expect(events).toStrictEqual([ATTENTION_EVENT]);
+  await client.close();
+});
+
+test("an attention subscription skips messages sent with paseo notify", async () => {
+  const { client, ws, events } = await subscribeAttention();
+
+  sendAttention(ws, "attention-1", "notify");
   sendAttention(ws, "attention-1");
 
   expect(events).toStrictEqual([ATTENTION_EVENT]);

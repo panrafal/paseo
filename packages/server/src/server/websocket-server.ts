@@ -36,6 +36,12 @@ import {
   type ConnectedClientRecord,
 } from "./connected-clients.js";
 import type { TunnelManager } from "./tunnels/index.js";
+import {
+  notifyAgent,
+  resolveAgentAttentionNotification,
+  type AgentAttentionParams,
+  type NotificationClientState,
+} from "./notify.js";
 import { stat } from "node:fs/promises";
 import {
   createWorkspaceBaseBranchService,
@@ -74,11 +80,7 @@ import { getCachedHostMachineKind } from "./host-machine-kind.js";
 import { getHostName } from "./host-name.js";
 import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import type {
-  AgentAttentionEvent,
-  AgentManager,
-  AgentMetricsSnapshot,
-} from "./agent/agent-manager.js";
+import type { AgentManager, AgentMetricsSnapshot } from "./agent/agent-manager.js";
 import type { AgentStorage } from "./agent/agent-storage.js";
 import type { DownloadTokenStore } from "./file-download/token-store.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
@@ -123,6 +125,8 @@ import {
 } from "@getpaseo/protocol/validation/unknown-variants";
 import type { HostnamesConfig } from "./hostnames.js";
 import { isHostnameAllowed } from "./hostnames.js";
+import { defaultPortForProtocol, parseHostAuthority, stripIpv6Brackets } from "./host-patterns.js";
+import { isOriginAllowed } from "./origins.js";
 import {
   Session,
   type SessionLifecycleIntent,
@@ -203,12 +207,7 @@ import type { ScriptHealthState } from "./script-health-monitor.js";
 import type { WorkspaceScriptRuntimeStore } from "./workspace-script-runtime-store.js";
 import type { SpeechReadinessSnapshot, SpeechService } from "./speech/speech-runtime.js";
 import type { VoiceCallerContext, VoiceSpeakHandler } from "./voice-types.js";
-import type { ClientPresenceState } from "./agent-attention-policy.js";
 import { createDaemonScopeResolver } from "./session/daemon-scope-resolver.js";
-import {
-  buildAgentAttentionNotificationPayload,
-  findLatestPermissionRequest,
-} from "@getpaseo/protocol/agent-attention-notification";
 import { createGitHubService } from "../services/github-service.js";
 import type { ForgeService } from "../services/forge-service.js";
 import {
@@ -2511,6 +2510,14 @@ export class VoiceAssistantWebSocketServer {
       isSourceLocalClient: (source) => this.isSourceLocalClient(source),
       isSourceOnRelay: (source) => this.isSourceOnRelay(source),
       sourceId: options.sourceId,
+      onNotify: (request) =>
+        notifyAgent({
+          request,
+          agentManager: this.agentManager,
+          agentStorage: this.agentStorage,
+          serverId: this.serverId,
+          broadcastAttention: (params) => this.broadcastAgentAttention(params),
+        }),
       browserToolsBroker: this.browserToolsBroker,
       clientId: options.clientId,
       pluginId: options.pluginId,
@@ -3626,6 +3633,16 @@ export class VoiceAssistantWebSocketServer {
     );
   }
 
+  private getWorkspaceLabelFeatures() {
+    // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
+    if (!this.workspaceLabelService) return {};
+    return {
+      workspaceLabels: true as const,
+      workspaceLabelCreation: true as const,
+      ...(this.scheduleService ? { scheduleWorkspaceLabels: true as const } : {}),
+    };
+  }
+
   private buildServerInfoStatusPayload(connection: SessionConnection): ServerInfoStatusPayload {
     const machineKind = getCachedHostMachineKind();
     const session = connection.session;
@@ -3691,8 +3708,7 @@ export class VoiceAssistantWebSocketServer {
         worktreeRefActions: true,
         // COMPAT(directorySync): added in v0.3.x, remove gate after 2027-02-12.
         directorySync: true,
-        // COMPAT(workspaceLabels): added in v0.5.0, remove after 2027-08-14.
-        ...(this.workspaceLabelService ? { workspaceLabels: true } : {}),
+        ...this.getWorkspaceLabelFeatures(),
         // COMPAT(discoveryQuery): added in v0.20.x, remove gate after 2027-06-06.
         discoveryQuery: true,
         terminalCollection: true,
@@ -3938,6 +3954,8 @@ export class VoiceAssistantWebSocketServer {
         providerShownModels: true,
         // COMPAT(uploadedImageAttachments): added in v0.18.2, remove gate after 2027-06-01.
         uploadedImageAttachments: true,
+        // COMPAT(checkoutDivergedSync): added in v0.19.0, remove gate after 2027-06-03.
+        checkoutDivergedSync: true,
         // COMPAT(daemonPasswordManagement): added in v0.19.x, remove gate after 2027-06-15.
         daemonPasswordManagement: true,
         // COMPAT(projectlessWorkspaces): added in v0.22.0, remove gate after 2027-06-10.
@@ -5591,10 +5609,11 @@ export class VoiceAssistantWebSocketServer {
     this.logger.info(loggedMetrics, "ws_runtime_metrics");
   }
 
-  private getClientActivityState(session: Session, source: object): ClientPresenceState {
+  private getClientActivityState(session: Session, source: object): NotificationClientState {
     const activity = session.getClientActivity(source);
     if (!activity) {
       return {
+        deviceType: null,
         appVisible: false,
         focusedAgentId: null,
         focusedTerminalId: null,
@@ -5603,6 +5622,7 @@ export class VoiceAssistantWebSocketServer {
     }
 
     return {
+      deviceType: activity.deviceType,
       appVisible: activity.appVisible,
       focusedAgentId: activity.focusedAgentId,
       focusedTerminalId: activity.focusedTerminalId,
@@ -5651,35 +5671,32 @@ export class VoiceAssistantWebSocketServer {
     });
   }
 
-  private async broadcastAgentAttention(params: AgentAttentionEvent): Promise<void> {
+  private async broadcastAgentAttention(params: AgentAttentionParams): Promise<void> {
     const agent = this.agentManager.getAgent(params.agentId);
-    if (!agent?.workspaceId) {
+    const notification = await resolveAgentAttentionNotification({
+      params,
+      agent,
+      agentManager: this.agentManager,
+      serverId: this.serverId,
+    });
+    if (!notification) {
       return;
     }
     const candidates: Array<[WebSocketLike, SessionConnection]> = [];
     for (const [ws, connection] of this.sessions) {
       if (
-        !(await connection.session.supportsAgentWorkspaceForSource(agent.workspaceId, ws)) ||
+        !(await connection.session.supportsAgentWorkspaceForSource(
+          notification.data.workspaceId,
+          ws,
+        )) ||
         (connection.session.delivery.isModern(ws)
           ? !connection.session.wantsSourceEvent(ws, "agent_attention_required")
-          : !(await connection.session.subscribesToAgent(agent, ws)))
+          : !agent || !(await connection.session.subscribesToAgent(agent, ws)))
       )
         continue;
       candidates.push([ws, connection]);
     }
 
-    const assistantMessage =
-      params.reason === "finished" && params.finishedTurnId !== undefined
-        ? await this.agentManager.getLastAssistantMessage(params.agentId, params.finishedTurnId)
-        : null;
-    const notification = buildAgentAttentionNotificationPayload({
-      reason: params.reason,
-      serverId: this.serverId,
-      workspaceId: agent.workspaceId,
-      agentId: params.agentId,
-      assistantMessage,
-      permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
-    });
     const timestamp = new Date().toISOString();
     const event = {
       type: "agent_attention_required" as const,
@@ -5707,7 +5724,8 @@ export class VoiceAssistantWebSocketServer {
     const { pushed } = await this.notifications.notify({
       event,
       clients,
-      unreadSinceMs: params.attentionTimestamp?.getTime(),
+      urgent: params.urgent,
+      unreadSinceMs: params.reason === "notify" ? undefined : params.attentionTimestamp?.getTime(),
     });
     await pushed;
   }
@@ -6036,60 +6054,6 @@ function isLoopbackHostHeader(host: string): boolean {
   return authority.hostname === "localhost" || isLoopbackAddress(authority.hostname);
 }
 
-interface HostAuthority {
-  hostname: string;
-  port: string | null;
-}
-
-function stripIpv6Brackets(hostname: string): string {
-  return hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
-}
-
-function parseHostAuthority(host: string): HostAuthority | null {
-  const trimmed = host.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  if (trimmed.startsWith("[")) {
-    const end = trimmed.indexOf("]");
-    if (end === -1) {
-      return null;
-    }
-    const hostname = stripIpv6Brackets(trimmed.slice(0, end + 1)).toLowerCase();
-    const rest = trimmed.slice(end + 1);
-    if (!rest) {
-      return { hostname, port: null };
-    }
-    if (!rest.startsWith(":")) {
-      return null;
-    }
-    const port = rest.slice(1);
-    return port ? { hostname, port } : null;
-  }
-
-  const firstColon = trimmed.indexOf(":");
-  if (firstColon === -1) {
-    return { hostname: trimmed.toLowerCase(), port: null };
-  }
-  if (trimmed.indexOf(":", firstColon + 1) !== -1) {
-    return { hostname: trimmed.toLowerCase(), port: null };
-  }
-  const hostname = trimmed.slice(0, firstColon).toLowerCase();
-  const port = trimmed.slice(firstColon + 1);
-  return hostname && port ? { hostname, port } : null;
-}
-
-function defaultPortForOriginProtocol(protocol: string): string | null {
-  if (protocol === "http:") {
-    return "80";
-  }
-  if (protocol === "https:") {
-    return "443";
-  }
-  return null;
-}
-
 const CANONICAL_LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1"]);
 
 // Only canonical loopback hosts are interchangeable; *.localhost subdomains and
@@ -6108,11 +6072,7 @@ export function isDaemonOriginAllowed(
   requestHost: string | null,
   allowedOrigins: Set<string>,
 ): boolean {
-  return (
-    allowedOrigins.has("*") ||
-    allowedOrigins.has(origin) ||
-    isWebSocketSameOrigin(origin, requestHost)
-  );
+  return isOriginAllowed(origin, allowedOrigins) || isWebSocketSameOrigin(origin, requestHost);
 }
 
 export function isWebSocketSameOrigin(
@@ -6133,7 +6093,7 @@ export function isWebSocketSameOrigin(
   } catch {
     return false;
   }
-  const originPort = originUrl.port || defaultPortForOriginProtocol(originUrl.protocol);
+  const originPort = originUrl.port || defaultPortForProtocol(originUrl.protocol);
   if (!originPort) {
     return false;
   }
@@ -6142,7 +6102,7 @@ export function isWebSocketSameOrigin(
   if (!requestAuthority) {
     return false;
   }
-  const requestPort = requestAuthority.port || defaultPortForOriginProtocol(originUrl.protocol);
+  const requestPort = requestAuthority.port || defaultPortForProtocol(originUrl.protocol);
   if (originPort !== requestPort) {
     return false;
   }

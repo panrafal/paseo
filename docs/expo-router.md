@@ -25,6 +25,8 @@ Keep `RootErrorBoundary` above `ExpoRoot` in `src/root-app.tsx` and reload to `/
 - Hidden host routes retain local params while app-wide routes are foregrounded; active-workspace observers must prefer the pathname except during cold mount (`/`).
 - Read required params locally via `useLocalSearchParams()` or host route context, never global search params (retained screens would observe other workspaces' requests).
 
+## Application history
+
 ## Native Stack & Appearance
 
 Use `ThemedStack` for every stack so Android does not flash the light default background across nested-to-parent hops. Navigators must stay outside appearance keys (remounting a stack during an Android `FragmentManager` transaction crashes); pass screens mounting nested navigators in `nestedNavigatorScreens`.

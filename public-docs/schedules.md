@@ -30,6 +30,8 @@ Both share the same cron engine, with different scopes and controls:
 
 In the app, open the **Schedules** view to create and manage schedules with a project, isolation choice, agent settings, cron cadence, and prompt. Heartbeats for a running agent session appear in the heartbeats pill above its composer.
 
+Use the **Labels** field to assign labels to each new workspace before its agent starts. Choose **Create label** to create one with a name and color. The picker shows labels by name for the selected host. Changes apply to future runs. Update the host if the field is unavailable.
+
 You can also ask any agent with Paseo tools enabled to manage schedules and heartbeats in chat through [`create_schedule`](/docs/reference/mcp#create_schedule) and [`create_heartbeat`](/docs/reference/mcp#create_heartbeat):
 
 - "Every weekday at 9am, triage new GitHub issues and PRs and summarize what needs attention."
@@ -37,6 +39,8 @@ You can also ask any agent with Paseo tools enabled to manage schedules and hear
 - "Keep working on this refactor. Wake yourself every 20 minutes and continue where you left off."
 
 The agent chooses the cadence, settings, and prompt from your request and reports back. You can also ask it to pause, run once, update, or delete an existing schedule.
+
+Ask the agent to label each scheduled workspace, for example “Label the triage schedule’s workspaces Review.” The MCP tools `create_schedule` and `update_schedule` accept existing label names in `workspaceLabels`. On update, the list replaces the selection, `[]` clears it, and omitting the field preserves it.
 
 ## Create and manage from the CLI
 
@@ -65,6 +69,8 @@ paseo schedule create \
   --cwd ~/dev/my-app \
   "Review overnight CI failures and summarize anything urgent."
 ```
+
+Pass `--workspace-label "Review"` on creation to choose an existing label. Repeat the flag to select multiple labels. Use `paseo schedule inspect <id>` to see the selection. On update, use `--workspace-label` to replace the selection or `--clear-workspace-labels` to clear it. Use one of these options at a time. Omitting both preserves the selection.
 
 Inspect and control existing schedules:
 

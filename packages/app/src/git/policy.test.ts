@@ -112,6 +112,7 @@ function createInput(
       pull: IDLE,
       "pull-rebase": IDLE,
       push: IDLE,
+      "reset-to-upstream": IDLE,
       "force-push": IDLE,
       sync: IDLE,
       "create-pr": IDLE,
@@ -1477,6 +1478,26 @@ describe("Fetch floor", () => {
 
     expect(actions.primary?.id).toBe("fetch");
     expect(actions.secondary.map((action) => action.label)).not.toContain("Archive workspace");
+  });
+
+  it("offers reset only for a diverged branch with a pull remote on a capable host", () => {
+    const input = {
+      hasPullRemote: true,
+      aheadOfOrigin: 2,
+      behindOfOrigin: 1,
+      supportsResetToUpstream: true,
+    };
+    expect(actionOf(buildGitActions(createInput(input)), "reset-to-upstream")).toBeDefined();
+    for (const overrides of [
+      { supportsResetToUpstream: false },
+      { hasPullRemote: false },
+      { aheadOfOrigin: 0 },
+      { behindOfOrigin: 0 },
+    ]) {
+      expect(
+        actionOf(buildGitActions(createInput({ ...input, ...overrides })), "reset-to-upstream"),
+      ).toBeUndefined();
+    }
   });
 
   it("offers no remote operation a host without them would reject", () => {

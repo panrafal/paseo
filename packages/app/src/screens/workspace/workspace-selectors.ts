@@ -56,11 +56,11 @@ export function useWorkspaceLayoutTabs(workspaceKey: string): WorkspaceLayoutTab
   return useMemo(() => ({ workspaceLayout, uiTabs }), [workspaceLayout, uiTabs]);
 }
 
-export function useWorkspaceAgentVisibility(workspace: WorkspaceRef) {
+export function useWorkspaceAgentVisibility(workspace: WorkspaceRef, workspaceDirectory?: string | null) {
   const { serverId, workspaceId } = workspace;
   const selectVisibility = useMemo(
-    () => createWorkspaceAgentVisibilitySelector({ serverId, workspaceId }),
-    [serverId, workspaceId],
+    () => createWorkspaceAgentVisibilitySelector({ serverId, workspaceId, workspaceDirectory }),
+    [serverId, workspaceId, workspaceDirectory],
   );
   return useStoreWithEqualityFn(useSessionStore, selectVisibility, workspaceAgentVisibilityEqual);
 }

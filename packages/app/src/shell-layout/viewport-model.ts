@@ -31,8 +31,8 @@ export const ZERO_SAFE_AREA_INSETS: Readonly<EdgeInsets> = Object.freeze({
 
 const EMPTY_RECTS: readonly WindowLayoutRect[] = Object.freeze([]);
 
-export function isCompactViewportWidth(width: number): boolean {
-  return width < COMPACT_VIEWPORT_MAX_WIDTH;
+export function isCompactViewportWidth(width: number, isVscode = false): boolean {
+  return !isVscode && width < COMPACT_VIEWPORT_MAX_WIDTH;
 }
 
 export interface HorizontalPadding {
@@ -59,8 +59,8 @@ export function resolveContentAreaPadding(
   };
 }
 
-export function isPhoneShell(viewport: Pick<ViewportSnapshot, "width" | "safeArea">): boolean {
-  return isCompactViewportWidth(resolveContentArea(viewport).width);
+export function isPhoneShell(viewport: Pick<ViewportSnapshot, "width" | "safeArea">, isVscode = false): boolean {
+  return isCompactViewportWidth(resolveContentArea(viewport).width, isVscode);
 }
 
 export interface FallbackWindowDimensions {

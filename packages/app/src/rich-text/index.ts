@@ -3,6 +3,7 @@
 
 export {
   createPromptLanguage,
+  formatFileMention,
   hasPromptCommandCandidate,
   insertPromptCompletion,
   promptCompletion,

@@ -108,58 +108,47 @@ const MD4C_FLAGS = { latexMath: true, hardSoftBreaks: true, admonitions: true };
 const JOINED_SOFT_BREAKS_MD4C_FLAGS = { ...MD4C_FLAGS, hardSoftBreaks: false };
 
 const markdownStyle =
-  ({ compact, muted, blockGap }: { compact: boolean; muted: boolean; blockGap: number }) =>
+  (options: {
+    compact: boolean;
+    muted: boolean;
+    blockGap: number;
+    preventImageUpscaling: boolean;
+  }) =>
   (theme: Theme) =>
-    createMarkdownStyles(theme, {
-      compact,
-      muted,
-      blockGap,
-    });
-const regularCompactLayoutStyle = markdownStyle({
-  compact: false,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.compact,
-});
-const regularWideLayoutStyle = markdownStyle({
-  compact: false,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.wide,
-});
-const compactCompactLayoutStyle = markdownStyle({
-  compact: true,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.compact,
-});
-const compactWideLayoutStyle = markdownStyle({
-  compact: true,
-  muted: false,
-  blockGap: MARKDOWN_BLOCK_GAP.wide,
-});
-const compactMutedCompactLayoutStyle = markdownStyle({
-  compact: true,
-  muted: true,
-  blockGap: MARKDOWN_BLOCK_GAP.compact,
-});
-const compactMutedWideLayoutStyle = markdownStyle({
-  compact: true,
-  muted: true,
-  blockGap: MARKDOWN_BLOCK_GAP.wide,
-});
+    createMarkdownStyles(theme, options);
+
+function markdownStyles(blockGap: number, preventImageUpscaling: boolean) {
+  const options = { blockGap, preventImageUpscaling };
+  return {
+    regular: markdownStyle({ ...options, compact: false, muted: false }),
+    compact: markdownStyle({ ...options, compact: true, muted: false }),
+    compactMuted: markdownStyle({ ...options, compact: true, muted: true }),
+  };
+}
+
+const compactLayoutStyles = markdownStyles(MARKDOWN_BLOCK_GAP.compact, false);
+const wideLayoutStyles = markdownStyles(MARKDOWN_BLOCK_GAP.wide, false);
+const compactLayoutNoUpscaleStyles = markdownStyles(MARKDOWN_BLOCK_GAP.compact, true);
+const wideLayoutNoUpscaleStyles = markdownStyles(MARKDOWN_BLOCK_GAP.wide, true);
 
 function pickMarkdownStyle({
   compact,
   muted,
   isCompactLayout,
+  preventImageUpscaling,
 }: {
   compact: boolean;
   muted: boolean;
   isCompactLayout: boolean;
+  preventImageUpscaling: boolean;
 }) {
-  if (!compact) return isCompactLayout ? regularCompactLayoutStyle : regularWideLayoutStyle;
-  if (muted) {
-    return isCompactLayout ? compactMutedCompactLayoutStyle : compactMutedWideLayoutStyle;
-  }
-  return isCompactLayout ? compactCompactLayoutStyle : compactWideLayoutStyle;
+  const layoutStyles = isCompactLayout ? compactLayoutStyles : wideLayoutStyles;
+  const noUpscaleStyles = isCompactLayout
+    ? compactLayoutNoUpscaleStyles
+    : wideLayoutNoUpscaleStyles;
+  const styles = preventImageUpscaling ? noUpscaleStyles : layoutStyles;
+  if (!compact) return styles.regular;
+  return muted ? styles.compactMuted : styles.compact;
 }
 
 /** The caller's matchers, or else those the surface registered for this host. */
@@ -197,6 +186,7 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
   selectable?: boolean;
   /** Whether `text` may still grow, because more arrives or paced text is not all shown. */
   streaming?: boolean;
+  preventImageUpscaling?: boolean;
   agentCommands?: boolean;
   /**
    * Which link and image destinations are allowed.
@@ -396,6 +386,7 @@ interface MarkdownPartBodyProps {
   messagePhase: MarkdownPhase;
   httpsOnly: boolean;
   softBreaks: MarkdownSoftBreaks;
+  preventImageUpscaling: boolean;
   revealedText?: string;
   commandHints: CommandHints | null;
   activeForgeShorthand: ReturnType<typeof useForgeShorthand>;
@@ -414,6 +405,7 @@ function MarkdownPartBody({
   messagePhase,
   httpsOnly,
   softBreaks,
+  preventImageUpscaling,
   revealedText,
   commandHints,
   activeForgeShorthand,
@@ -526,7 +518,7 @@ function MarkdownPartBody({
     imageMenu.open({ uri: url, pageX, pageY, suggestedFileName: imageSources[url] });
   });
   const textStyle = useMatcherStyle(
-    pickMarkdownStyle({ compact, muted, isCompactLayout }),
+    pickMarkdownStyle({ compact, muted, isCompactLayout, preventImageUpscaling }),
     activeMatchers,
     builtInLinkPattern,
   );
@@ -620,6 +612,7 @@ const MarkdownPart = memo(function MarkdownPart({
   streaming = false,
   messagePhase,
   preStabilized = false,
+  preventImageUpscaling = false,
   agentCommands: _agentCommands,
   destinations = "host",
   forgeShorthand = true,
@@ -675,6 +668,7 @@ const MarkdownPart = memo(function MarkdownPart({
         messagePhase={messagePhase}
         httpsOnly={httpsOnly}
         softBreaks={softBreaks}
+        preventImageUpscaling={preventImageUpscaling}
         revealedText={revealedText}
         commandHints={commandHints}
         activeForgeShorthand={activeForgeShorthand}
@@ -698,6 +692,7 @@ const MarkdownPart = memo(function MarkdownPart({
       messagePhase={messagePhase}
       httpsOnly={httpsOnly}
       softBreaks={softBreaks}
+      preventImageUpscaling={preventImageUpscaling}
       revealedText={revealedText}
       commandHints={commandHints}
       activeForgeShorthand={activeForgeShorthand}

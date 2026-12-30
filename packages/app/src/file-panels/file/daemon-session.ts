@@ -5,7 +5,9 @@ import {
   computeSampledByteFingerprint,
   parseRasterImageDimensions,
 } from "@/assistant-image/raster-dimensions";
+import { getVideoMimeTypeFromPath, resolveVideoMimeType } from "@/attachments/file-types";
 import { retainAttachmentForGarbageCollection } from "@/attachments/gc-retention";
+import { VIDEO_PREVIEW_MAX_BYTES } from "@/attachments/preview-limits";
 import {
   findExistingAttachment,
   persistAttachmentFromBytes,
@@ -19,7 +21,7 @@ import {
   defaultWorkspaceFileCache,
   type WorkspaceFileCache,
 } from "@/attachments/workspace-file-cache";
-import type { FileKind, FileObservation, FileSession } from "./handle";
+import type { FileKind, FileObservation, FileSession, FileTarget } from "./handle";
 
 export interface DaemonFileFeatures {
   // COMPAT(workspaceFileEditing): added in v0.2.0, remove after 2027-01-18 once daemon floor >= v0.2.0.
@@ -133,11 +135,11 @@ async function readCachedOrRemoteFile(options: {
     ? await loadVerifiedCachedFile({ cacheTarget, fileCache, findAttachment })
     : null;
 
-  const conditional = await client.readFileConditional(
-    target.cwd,
-    target.path,
-    verified && cacheTarget ? { ifRevision: verified.cached.revision } : undefined,
-  );
+  const maxBytes = getVideoMimeTypeFromPath(target.path) ? VIDEO_PREVIEW_MAX_BYTES : undefined;
+  const conditional = await client.readFileConditional(target.cwd, target.path, {
+    ifRevision: verified?.cached.revision,
+    maxBytes,
+  });
   if (conditional.status === "modified") {
     const { status: _status, ...modifiedFile } = conditional;
     return { file: modifiedFile, fromCache: false };
@@ -167,7 +169,7 @@ async function readCachedOrRemoteFile(options: {
     await fileCache.delete(cacheTarget);
   }
 
-  const fullConditional = await client.readFileConditional(target.cwd, target.path);
+  const fullConditional = await client.readFileConditional(target.cwd, target.path, { maxBytes });
   if (fullConditional.status !== "modified") {
     throw new Error("File unavailable.");
   }
@@ -191,12 +193,20 @@ export function createDaemonFileSession(
   const retainAttachment = options?.retainAttachment ?? retainAttachmentForGarbageCollection;
   const persistedByBytes = new WeakMap<Uint8Array, AttachmentMetadata>();
 
+  const readFile = (target: FileTarget) =>
+    client.readFile(
+      target.cwd,
+      target.path,
+      undefined,
+      getVideoMimeTypeFromPath(target.path) ? VIDEO_PREVIEW_MAX_BYTES : undefined,
+    );
+
   return {
     async observe(target, onObservation) {
       if (!features.workspaceFileEditing) {
         // COMPAT(workspaceFileEditing): the host cannot observe files; its read is the stat.
         return {
-          initial: statFromRead(await client.readFile(target.cwd, target.path)),
+          initial: statFromRead(await readFile(target)),
           unsubscribe() {},
         };
       }
@@ -217,7 +227,7 @@ export function createDaemonFileSession(
       const initial = subscription.initial;
       if (initial.status === "ready" && !initial.kind) {
         // COMPAT(fileVersionKind): see above.
-        const read = statFromRead(await client.readFile(target.cwd, target.path));
+        const read = statFromRead(await readFile(target));
         kind = { kind: read.kind, mimeType: read.mimeType };
       }
       return {
@@ -264,17 +274,18 @@ export function createDaemonFileSession(
       });
     },
     async createUrl({ target, bytes, mimeType }) {
+      const previewMimeType = resolveVideoMimeType({ mimeType, path: target.path }) ?? mimeType;
       const attachment =
         persistedByBytes.get(bytes) ??
         (await persistAttachment({
           id: createPreviewAttachmentId({
-            mimeType,
+            mimeType: previewMimeType,
             path: `${target.cwd}/${target.path}`,
             contentLength: bytes.byteLength,
             contentKey: String(Date.now()),
           }),
           bytes,
-          mimeType,
+          mimeType: previewMimeType,
           fileName: getFileNameFromPath(target.path),
         }));
       const releaseRetention = retainAttachment(attachment.id);

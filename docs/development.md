@@ -23,6 +23,10 @@ In Paseo-managed worktrees, use the injected service environment rather than har
 - Leave `webContents.setBackgroundThrottling(false)` off. The macOS compositor watchdog (`packages/desktop/src/window/compositor-watchdog/index.ts`) restarts the GPU process on stalls without pinning ProMotion displays at 120 Hz.
 - On Wayland/ChromeOS, `showWindowWhenReady` (`packages/desktop/src/window/show-when-ready.ts`) works around `ready-to-show` never firing on hidden windows.
 
+## Desktop deep links
+
+Use `paseo://h/<server-id>/agent/<agent-id>` to open an agent and `paseo://new?q=<encoded-prompt>` to open New workspace with a prompt. `https://paseo.sh/new?q=<encoded-prompt>` forwards to the app link. Both New workspace link forms accept the existing `/new` query parameters.
+
 ## Worktree scripts and `paseo.json`
 
 Lifecycle commands (`worktree.setup`, `worktree.teardown`) run in `bash` on macOS/Linux and PowerShell `-NoProfile` on Windows. Use `node ./scripts/<name>.mjs` instead of POSIX syntax or `.sh` scripts.
@@ -75,3 +79,15 @@ sqlite3 -readonly "$PASEO_HOME/paseo.db" "SELECT record_json FROM agents WHERE i
 ```
 
 The globally installed `paseo` binary on macOS symlinks into the packaged desktop app, not this checkout. Session transcripts live at `~/.claude/projects/{cwd-with-dashes}/{session-id}.jsonl` and `~/.codex/sessions/{YYYY}/{MM}/{DD}/rollout-{timestamp}-{session-id}.jsonl`.
+
+### VS Code extension webview debugging
+
+`packages/vscode/scripts/cdp-debug.mjs` launches a real VS Code instance with
+the development extension and connects Playwright over CDP. Use it for webview
+debugging that cannot be proven by unit tests, such as bridge commands and
+composer interactions.
+
+VS Code webviews rewrite initial HTML asset URLs, but Metro async chunks can
+still try to load from the raw `vscode-webview://` origin and fail with 403s.
+Keep code required by the VS Code runtime in the main web bundle instead of a
+dynamic `import()`, then verify it with the CDP harness console output.

@@ -189,7 +189,10 @@ export function remoteObservation(client: DaemonClient): HostObservation {
         snapshot: () => {},
         update: (message) => {
           if (message.type !== "agent_stream" || message.payload.agentId !== agentId) return;
-          receive({ event: message.payload.event });
+          const { event } = message.payload;
+          // Attention notifications are delivered by the owning host.
+          if (event.type === "attention_required") return;
+          receive({ event });
         },
         error: onError,
       });

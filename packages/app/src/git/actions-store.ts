@@ -20,6 +20,7 @@ export type CheckoutGitAsyncActionId =
   | "pull"
   | "pull-rebase"
   | "push"
+  | "reset-to-upstream"
   | "force-push"
   | "sync"
   | "refresh"
@@ -156,6 +157,7 @@ interface CheckoutGitActionsStoreState {
   pull: (params: { serverId: string; cwd: string }) => Promise<void>;
   pullRebase: (params: { serverId: string; cwd: string }) => Promise<void>;
   push: (params: { serverId: string; cwd: string }) => Promise<void>;
+  resetToUpstream: (params: { serverId: string; cwd: string }) => Promise<void>;
   forcePush: (params: { serverId: string; cwd: string }) => Promise<void>;
   sync: (params: { serverId: string; cwd: string }) => Promise<void>;
   refresh: (params: { serverId: string; cwd: string }) => Promise<void>;
@@ -309,6 +311,9 @@ export const useCheckoutGitActionsStore = create<CheckoutGitActionsStoreState>()
     ]),
 
   push: (params) => runGitSteps(params, "push", [pushBranch]),
+
+  resetToUpstream: (params) =>
+    runGitSteps(params, "reset-to-upstream", [(client, cwd) => client.checkoutResetToUpstream(cwd)]),
 
   forcePush: (params) =>
     runGitSteps(params, "force-push", [

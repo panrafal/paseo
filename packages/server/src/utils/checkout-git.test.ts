@@ -43,6 +43,7 @@ import {
   NotGitRepoError,
   pullCurrentBranch,
   pushCurrentBranch,
+  resetCurrentBranchToUpstream,
   resolveBranchCheckout,
   parseWorktreeList,
   renameCurrentBranch,
@@ -1588,6 +1589,58 @@ const x = 1;
         aheadOfOrigin: 0,
         behindOfOrigin: 0,
       });
+    });
+
+    it("resets a diverged branch to its upstream, dropping local commits and changes", async () => {
+      const { remoteDir } = setupRemoteTrackingMain(repoDir, tempDir, "doras-mono");
+      const remoteHead = commitAndFetchRemote(remoteDir, 2);
+      commitFile(repoDir, "local.txt", "local\n", "local commit");
+      writeFileSync(join(repoDir, "file.txt"), "dirty\n");
+
+      await resetCurrentBranchToUpstream(repoDir);
+
+      expect(headOf(repoDir)).toBe(remoteHead);
+      expect(await getCheckoutStatus(repoDir)).toMatchObject({
+        isDirty: false,
+        aheadOfOrigin: 0,
+        behindOfOrigin: 0,
+      });
+    });
+
+    it("force pushes a diverged branch after rewriting commits it previously held", async () => {
+      const { remoteDir } = setupRemoteTrackingMain(repoDir, tempDir, "doras-mono");
+      const originalHead = headOf(repoDir);
+      const remoteHead = commitAndFetchRemote(remoteDir, 2);
+      execFileSync("git", ["merge", "--ff-only", remoteHead], { cwd: repoDir });
+      execFileSync("git", ["reset", "--hard", originalHead], { cwd: repoDir });
+      commitFile(repoDir, "local.txt", "local\n", "local commit");
+
+      await expect(pushCurrentBranch(repoDir)).rejects.toThrow();
+      await pushCurrentBranch(repoDir, { forceWithLease: true });
+
+      expect(headOf(remoteDir, "refs/heads/main")).toBe(headOf(repoDir));
+      expect(await getCheckoutStatus(repoDir)).toMatchObject({
+        aheadOfOrigin: 0,
+        behindOfOrigin: 0,
+      });
+    });
+
+    it("refuses to force push when the upstream moved since the last fetch", async () => {
+      const { remoteDir } = setupRemoteTrackingMain(repoDir, tempDir, "doras-mono");
+      const fetchedHead = commitAndFetchRemote(remoteDir, 1);
+      execFileSync("git", ["merge", "--ff-only", fetchedHead], { cwd: repoDir });
+      commitFile(repoDir, "local.txt", "local\n", "local commit");
+      const remoteHead = commitUpstream({
+        remoteDir,
+        files: { "remote-late.txt": "remote\n" },
+        message: "remote commit after fetch",
+      });
+
+      await expect(
+        pushCurrentBranch(repoDir, { forceWithLease: true }),
+      ).rejects.toThrow();
+
+      expect(headOf(remoteDir, "refs/heads/main")).toBe(remoteHead);
     });
 
     // Git's default refuses this push. In a checkout that has origin Paseo has always made it,

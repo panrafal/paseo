@@ -127,6 +127,7 @@ export interface PluginUsageSourceMetadata {
   icon?: string;
   refresh?: "automatic" | "manual";
   cacheTtlMs?: number;
+  observationTtlMs?: number;
 }
 
 export interface PluginWorktreeManagerCapabilities {
@@ -534,6 +535,7 @@ const usageSourceMetadataSchema = z
     icon: z.string().optional(),
     refresh: z.enum(["automatic", "manual"]).optional(),
     cacheTtlMs: z.number().finite().positive().optional(),
+    observationTtlMs: z.number().finite().positive().optional(),
   })
   .strict();
 const ProviderInstallationLaunchSchema = ProviderLaunchSchema.extend({

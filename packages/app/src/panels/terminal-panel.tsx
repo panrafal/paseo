@@ -16,6 +16,7 @@ import { queryClient } from "@/data/query-client";
 import { buildTerminalsQueryKey } from "@/screens/workspace/terminals/state";
 import { showExplorerSidebar } from "@/workspace-tabs/explorer-sidebar";
 import { useIsCompactFormFactor } from "@/constants/layout";
+import { getIsElectron } from "@/constants/platform";
 import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceDirectory, useWorkspaceFields } from "@/stores/session-store-hooks";
 import { openWorkspaceExplorerDirectory } from "@/file-explorer/workspace-tree";
@@ -24,6 +25,7 @@ import { useOptionalWorkspaceScreenModel, useWorkspaceScreenModel } from "@/work
 import type { TerminalLocalFileLinkTarget } from "@/components/terminal-emulator-contract";
 import type { OpenFileDisposition } from "@/workspace/file-open";
 import { createInlinePathOpener } from "@/assistant-file-links";
+import { getWorkspaceSurfaceConfig } from "@/workspace/surface-capabilities";
 
 // The pane pulls in xterm, so it loads the first time a terminal tab renders instead of
 // shipping in the entry bundle.
@@ -142,15 +144,16 @@ function TerminalPanel() {
     },
     [active, pathOpener],
   );
+  const showFileExplorer = getWorkspaceSurfaceConfig().showFileExplorer;
   const handleOpenFileExplorer = useCallback(() => {
-    if (!workspaceDirectory) {
+    if (!showFileExplorer || !workspaceDirectory) {
       return;
     }
     showExplorerSidebar({
       isCompact,
       workspaceKey: workspace.key,
     });
-  }, [isCompact, workspace.key, workspaceDirectory]);
+  }, [isCompact, showFileExplorer, workspace.key, workspaceDirectory]);
   const handleOpenBrowserUrl = useCallback(
     (url: string) => openUrlInWorkspaceBrowser({ serverId, workspaceId, url }),
     [serverId, workspaceId],
@@ -169,6 +172,7 @@ function TerminalPanel() {
       onOpenFileExplorer={handleOpenFileExplorer}
       onOpenPath={handleOpenPath}
       onOpenBrowserUrl={handleOpenBrowserUrl}
+      onOpenUrlInBrowserTab={getIsElectron() ? handleOpenBrowserUrl : undefined}
     />
   );
 }

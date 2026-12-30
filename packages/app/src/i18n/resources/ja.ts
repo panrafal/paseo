@@ -944,6 +944,7 @@ export const ja: TranslationResources = {
         agentArchived: "エージェントをアーカイブしました",
         agentsArchivedCount: "{{count}}件のエージェントをアーカイブしました",
         undoArchive: "元に戻す",
+        failedToSaveClosePreference: "ターミナルを閉じる設定を保存できませんでした",
       },
       confirmations: {
         unsavedTitle: "未保存の変更",
@@ -959,6 +960,8 @@ export const ja: TranslationResources = {
         archive: "アーカイブ",
         closeTerminalTitle: "ターミナルを閉じますか？",
         closeTerminalMessage: "このターミナルで実行中のプロセスは停止します。",
+        rememberChoice: "この選択を記憶する",
+        closeAndDontAskAgain: "閉じて今後確認しない",
         archiveRunningAgentTitle: "実行中のエージェントをアーカイブしますか？",
         archiveRunningAgentMessage:
           "このエージェントはまだ実行中です。アーカイブするとエージェントが停止してタブが閉じられます。",
@@ -1087,6 +1090,15 @@ export const ja: TranslationResources = {
           pending: "公開中...",
           success: "公開しました",
         },
+        resetToUpstream: {
+          label: "origin にリセット",
+          pending: "リセット中...",
+          success: "origin にリセットしました",
+          confirmTitle: "origin にリセットしますか？",
+          confirmMessage:
+            "このブランチとアップストリームの両方に変更があります。リセットするとローカルのコミットと未コミットの変更が破棄され、このブランチはアップストリームと同じになります。",
+          confirm: "リセット",
+        },
         forcePush: {
           label: "強制プッシュ",
           pending: "プッシュ中...",
@@ -1191,6 +1203,7 @@ export const ja: TranslationResources = {
         toasts: {
           failedFetch: "フェッチに失敗しました",
           failedSync: "同期に失敗しました",
+          failedResetToUpstream: "origin へのリセットに失敗しました",
           failedForcePush: "強制プッシュに失敗しました",
           failedCommitAndPush: "コミットとプッシュに失敗しました",
           failedCommitPushAndCreatePr: "コミット、プッシュ、PR の作成に失敗しました",
@@ -1311,6 +1324,11 @@ export const ja: TranslationResources = {
         openIn: "{{target}}でワークスペースを開く",
         openFileIn: "{{target}}で{{fileName}}を開く",
         failedOpen: "ワークスペースを開けませんでした",
+        failedOpenFile: "ファイルを開けませんでした",
+        setUp: "設定…",
+        setUpRemoteHost: "このホストをエディタで開く設定",
+        setUpToast:
+          "{{host}} をエディタで開くには、「エディタで開く」で SSH ホストを設定してください。",
       },
       pr: {
         actions: {
@@ -1434,6 +1452,7 @@ export const ja: TranslationResources = {
     },
   },
   workspaceLabels: {
+    staleSelection: "選択したラベルの一部は存在しません。削除して続行してください。",
     title: "ラベル",
     unlabelled: "ラベルなし",
     create: "ラベルを作成",
@@ -2006,6 +2025,11 @@ export const ja: TranslationResources = {
     errorTitle: "Paseo を起動できませんでした",
     errorDescription:
       "ローカルデーモンが起動しませんでした。以下のログを確認するか、このログを添えて GitHub で問題を報告してください。",
+    status: {
+      connecting: "Paseoデーモンに接続中…",
+      loadingWorkspaces: "ワークスペースを読み込み中…",
+      opening: "このフォルダをPaseoで開いています…",
+    },
     logs: {
       loading: "デーモンログを読み込み中...",
       unavailable: "利用可能なデーモンログがありません。",
@@ -2979,6 +3003,7 @@ export const ja: TranslationResources = {
           markdown: "Markdown",
           html: "HTML",
           image: "画像",
+          video: "動画",
           source: "ソース",
         },
       },
@@ -2986,6 +3011,8 @@ export const ja: TranslationResources = {
       loading: "ファイルを読み込み中...",
       noPreview: "プレビューが利用できません",
       binaryPreviewUnavailable: "バイナリプレビューが利用できません",
+      videoPlaybackFailed:
+        "この動画を再生できません。ファイルが破損しているか、このデバイスで対応していない形式の可能性があります。",
       tooLargeToDisplay: "このファイルは大きすぎて表示できません",
       documentUnsupported: "{{type}} ファイルはこのデバイスでは表示できません",
       failedToLoad: "ファイルの読み込みに失敗しました",
@@ -3541,6 +3568,10 @@ export const ja: TranslationResources = {
         description: "組み込みターミナルバッファに保持する行数",
         accessibilityLabel: "ターミナルスクロールバック行数",
       },
+      confirmTerminalClose: {
+        label: "ターミナルを閉じる前に確認",
+        description: "ターミナルのタブを閉じる前に確認します",
+      },
       autoExpandReasoning: {
         label: "常に思考プロセスを展開",
         description: "デフォルトでAIのエージェント思考・推論ブロックを完全に展開して表示します",
@@ -3798,6 +3829,8 @@ export const ja: TranslationResources = {
         closePane: "ペインを閉じる",
         newTerminal: "新しいターミナル",
         searchFiles: "ファイルを検索",
+        historyBack: "履歴を戻る",
+        historyForward: "履歴を進む",
         toggleCommandCenter: "コマンドセンターを切り替え",
         showArchived: "アーカイブ済みを表示",
         showKeyboardShortcuts: "キーボードショートカットを表示",
@@ -3902,6 +3935,22 @@ export const ja: TranslationResources = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "エディタで開く",
+        info: "「エディタで開く」はこのコンピュータにインストールされたエディタを起動します。デーモンが別のマシンで動作している場合、エディタは SSH 経由で接続します。VS Code と Cursor は Remote-SSH、Zed は ssh:// URL を使います。",
+        sshHost: {
+          label: "SSH ホスト",
+          hint: "このコンピュータのエディタが SSH 経由でこのホストのファイルを開けるようにします",
+          notSet: "未設定",
+          editLabel: "SSH ホストを編集",
+          modalTitle: "SSH ホスト",
+          modalHint:
+            "通常は ~/.ssh/config のエイリアス（例: my-dev-host）です。空欄にすると無効になります。",
+          placeholder: "my-dev-host",
+          save: "保存",
+          invalid: "空白やスラッシュを含まない単一の SSH ホストを入力してください。",
         },
       },
       notFound: "ホストが見つかりません",

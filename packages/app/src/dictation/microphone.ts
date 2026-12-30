@@ -1,9 +1,14 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import type { OutputMute } from "@/audio/output-mute";
+import { generateMessageId } from "@/types/stream";
 import type {
   DictationAudioSourceConfig,
   DictationAudioSourceController,
   DictationAudioSourceStopOptions,
 } from "./audio-source.types";
+
+// Allow device latency and buffering (128 ms on iOS) before asking the source to drain.
+const CAPTURE_TAIL_MS = 300;
 
 /** The dictation target the microphone is capturing for. */
 export interface MicrophoneHolder {
@@ -32,6 +37,8 @@ export function createDictationMicrophone(deps: {
   onHolderChange: (targetKey: string | null) => void;
 }): DictationMicrophone {
   let holder: MicrophoneHolder | null = null;
+  let releaseKeepAwake: (() => void) | null = null;
+  let finishTail: (() => void) | null = null;
   // Kept once opened: starting a recording must not wait for the native engine to initialize again.
   let source: DictationAudioSourceController | null = null;
 
@@ -45,6 +52,8 @@ export function createDictationMicrophone(deps: {
       return;
     }
     holder = null;
+    releaseKeepAwake?.();
+    releaseKeepAwake = null;
     deps.onHolderChange(null);
   }
 
@@ -66,8 +75,13 @@ export function createDictationMicrophone(deps: {
         if (!interrupted) {
           return;
         }
+        const finishConfirmedTail = finishTail;
         release(interrupted);
-        interrupted.onInterruption();
+        if (finishConfirmedTail) {
+          finishConfirmedTail();
+        } else {
+          interrupted.onInterruption();
+        }
       },
     });
     return source;
@@ -84,6 +98,24 @@ export function createDictationMicrophone(deps: {
       const activeSource = openSource();
       try {
         await activeSource.start();
+        if (holder === next) {
+          // A delayed cleanup must not release a newer recording's lock.
+          const tag = `paseo:dictation:${generateMessageId()}`;
+          const activation = activateKeepAwakeAsync(tag);
+          void activation.catch((error) => {
+            console.warn("[dictation] Failed to activate keep-awake:", error);
+          });
+          releaseKeepAwake = () => {
+            void activation
+              .then(
+                () => deactivateKeepAwake(tag),
+                () => undefined,
+              )
+              .catch((error) => {
+                console.warn("[dictation] Failed to deactivate keep-awake:", error);
+              });
+          };
+        }
       } catch (error) {
         if (holder === next) {
           await activeSource.stop({ discard: true }).catch(() => undefined);
@@ -96,6 +128,24 @@ export function createDictationMicrophone(deps: {
     async stop(current, options) {
       if (holder !== current) {
         return;
+      }
+      if (options?.discard) {
+        finishTail?.();
+      } else {
+        let resolveTail!: (elapsed: boolean) => void;
+        const tail = new Promise<boolean>((resolve) => {
+          resolveTail = resolve;
+        });
+        const finish = (elapsed: boolean) => {
+          clearTimeout(timer);
+          finishTail = null;
+          resolveTail(elapsed);
+        };
+        const timer = setTimeout(() => finish(true), CAPTURE_TAIL_MS);
+        finishTail = () => finish(false);
+        if (!(await tail) || holder !== current) {
+          return;
+        }
       }
       const activeSource = openSource();
       try {

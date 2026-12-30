@@ -137,6 +137,7 @@ export type GitMutationRefreshReason =
   | "stash-push"
   | "stash-pop"
   | "discard-changes"
+  | "reset-to-upstream"
   | "create-worktree";
 
 const DISCARD_CHANGES_TIMEOUT_MS = 120_000;
@@ -6201,6 +6202,24 @@ function describeSync(done: {
 
 function describeCommitCount(count: number): string {
   return count === 1 ? "1 commit" : `${count} commits`;
+}
+
+// Moves the current branch to its upstream as last fetched, dropping local commits and uncommitted
+// changes. It does not fetch, so the branch lands on the commits the user saw in checkout status.
+export function resetCurrentBranchToUpstream(
+  cwd: string,
+  context?: CheckoutContext,
+): Promise<void> {
+  return runUserOperation(cwd, async () => {
+    await requireGitRepo(cwd, context);
+    if (!(await readAttachedBranch(cwd, context))) {
+      throw new Error("Cannot reset a detached HEAD. Finish the rebase or check out a branch first.");
+    }
+    await getRunGitCommand(context)(["reset", "--hard", "@{upstream}"], {
+      cwd,
+      timeout: 120_000,
+    });
+  });
 }
 
 // A branch with no upstream on a remote is published here.
