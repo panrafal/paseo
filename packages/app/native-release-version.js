@@ -1,6 +1,8 @@
 const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
 // Matches NIGHTLY_VERSION_SOURCE in scripts/release-version-utils.mjs.
 const nightlyVersionPattern = /^(\d+)\.(\d+)\.(\d+)-nightly\.(\d{8})\.([1-9]\d*)$/;
+// Fork builds stamp X.Y.Z-panrafal.N using the upstream version core.
+const forkVersionPattern = /^(\d+)\.(\d+)\.(\d+)-panrafal\.(\d+)$/;
 const stableIosBuildSlot = 999;
 const NIGHTLY_IOS_RESERVED_MINOR = 999;
 const NIGHTLY_IOS_APP_VERSION = "0.999.0";
@@ -13,6 +15,26 @@ const FDROID_ABI_VERSION_CODE_SUFFIXES = {
 };
 
 function getNativeReleaseVersion(version) {
+  const forkMatch = forkVersionPattern.exec(version);
+  if (forkMatch) {
+    const [, majorText, minorText, patchText, buildNumber] = forkMatch;
+    const versionCode =
+      Number(majorText) * 1_000_000 + Number(minorText) * 1_000 + Number(patchText);
+    return {
+      appVersion: `${Number(majorText)}.${Number(minorText)}.${Number(patchText)}`,
+      // Not for Play Store: every fork build of one upstream version shares a
+      // versionCode. Play requires it to increase per upload; TestFlight, which
+      // is the fork's only mobile target, does not look at it.
+      androidVersionCode: versionCode,
+      // The fork build number increases within one upstream version and
+      // restarts when that version moves — which is exactly the contract App
+      // Store Connect puts on CFBundleVersion, since appVersion below is the
+      // string it must be unique within. Upstream's 1..999 build slot is a
+      // per-release counter and would run out.
+      iosBuildNumber: buildNumber,
+    };
+  }
+
   const match = versionPattern.exec(version);
   if (!match) {
     throw new Error(`Cannot derive native release version from unsupported version: ${version}`);
