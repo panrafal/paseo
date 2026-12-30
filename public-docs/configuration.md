@@ -44,6 +44,8 @@ Configure the listen address, allowed hostnames, and built-in agent tools in `co
 }
 ```
 
+See [DNS rebinding protection](/docs/security#dns-rebinding-protection) for hostname patterns and [Browser origins](/docs/security#browser-origins) for CORS patterns.
+
 ## Apply changes {#apply-changes}
 
 Edit `config.json` safely through the CLI:
