@@ -1318,6 +1318,7 @@ export const fr: TranslationResources = {
         openIn: "Ouvrir l’espace de travail dans {{target}}",
         openFileIn: "Ouvrir {{fileName}} dans {{target}}",
         failedOpen: "Impossible d’ouvrir l’espace de travail",
+        failedOpenFile: "Impossible d’ouvrir le fichier",
       },
       pr: {
         actions: {
@@ -2037,6 +2038,11 @@ export const fr: TranslationResources = {
     errorTitle: "Impossible de démarrer Paseo",
     errorDescription:
       "Le daemon local n’a pas démarré. Consultez les journaux ci-dessous ou signalez le problème sur GitHub avec ces journaux.",
+    status: {
+      connecting: "Connexion au démon Paseo…",
+      loadingWorkspaces: "Chargement de vos espaces de travail…",
+      opening: "Ouverture de ce dossier dans Paseo…",
+    },
     logs: {
       loading: "Chargement des journaux du daemon…",
       unavailable: "Aucun journal du daemon disponible.",

@@ -1313,6 +1313,7 @@ export const es: TranslationResources = {
         openIn: "Abrir espacio de trabajo en{{target}}",
         openFileIn: "Open {{fileName}} in {{target}}",
         failedOpen: "No se pudo abrir el espacio de trabajo",
+        failedOpenFile: "No se pudo abrir el archivo",
       },
       pr: {
         actions: {
@@ -2017,6 +2018,11 @@ export const es: TranslationResources = {
     errorTitle: "No se pudo iniciar Paseo",
     errorDescription:
       "El daemon local no se inició. Revisa los registros de abajo o reporta el problema en GitHub con estos registros.",
+    status: {
+      connecting: "Conectando con el demonio de Paseo…",
+      loadingWorkspaces: "Cargando tus espacios de trabajo…",
+      opening: "Abriendo esta carpeta en Paseo…",
+    },
     logs: {
       loading: "Cargando registros de demonio...",
       unavailable: "No hay registros de demonios disponibles.",

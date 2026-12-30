@@ -15,7 +15,7 @@ import {
   useSafeAreaInsets,
   type EdgeInsets,
 } from "react-native-safe-area-context";
-import { isWeb } from "@/constants/platform";
+import { getIsVscode, isWeb } from "@/constants/platform";
 import { useIsTouchPrimaryPointer } from "@/hooks/pointer-capabilities";
 import {
   DEFAULT_SIDEBAR_WIDTH,
@@ -320,9 +320,10 @@ export function ShellLayoutProvider({
     () => (intent.touchPrimaryPointer !== undefined ? intent : { ...intent, touchPrimaryPointer }),
     [intent, touchPrimaryPointer],
   );
+  const isVscode = getIsVscode();
   const solved = useMemo(
-    () => solveShellLayout(viewport, resolvedIntent),
-    [viewport, resolvedIntent],
+    () => solveShellLayout(viewport, resolvedIntent, isVscode),
+    [viewport, resolvedIntent, isVscode],
   );
 
   const contentArea = useMemoizedContentArea(solved.contentArea);
@@ -670,7 +671,7 @@ function readFallbackShellLayout(): ShellLayout {
   if (cachedFallbackViewport === viewport && cachedFallbackShellLayout !== null) {
     return cachedFallbackShellLayout;
   }
-  const solved = solveShellLayout(viewport, DEFAULT_FALLBACK_INTENT);
+  const solved = solveShellLayout(viewport, DEFAULT_FALLBACK_INTENT, getIsVscode());
   const { effectiveOverlay: _effectiveOverlay, ...structural } = solved;
   cachedFallbackViewport = viewport;
   cachedFallbackShellLayout = solved;

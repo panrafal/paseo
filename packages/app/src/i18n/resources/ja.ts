@@ -1311,6 +1311,7 @@ export const ja: TranslationResources = {
         openIn: "{{target}}でワークスペースを開く",
         openFileIn: "{{target}}で{{fileName}}を開く",
         failedOpen: "ワークスペースを開けませんでした",
+        failedOpenFile: "ファイルを開けませんでした",
       },
       pr: {
         actions: {
@@ -2006,6 +2007,11 @@ export const ja: TranslationResources = {
     errorTitle: "Paseo を起動できませんでした",
     errorDescription:
       "ローカルデーモンが起動しませんでした。以下のログを確認するか、このログを添えて GitHub で問題を報告してください。",
+    status: {
+      connecting: "Paseoデーモンに接続中…",
+      loadingWorkspaces: "ワークスペースを読み込み中…",
+      opening: "このフォルダをPaseoで開いています…",
+    },
     logs: {
       loading: "デーモンログを読み込み中...",
       unavailable: "利用可能なデーモンログがありません。",

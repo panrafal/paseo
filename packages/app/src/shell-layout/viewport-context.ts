@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Dimensions, useWindowDimensions } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
+import { getIsVscode } from "@/constants/platform";
 import type { ViewportSnapshot } from "./types";
 import {
   areViewportSnapshotsEqual,
@@ -66,7 +67,7 @@ export function readFallbackViewportSnapshot(): ViewportSnapshot {
 }
 
 function getFallbackIsCompact(): boolean {
-  return isPhoneShell(readFallbackViewportSnapshot());
+  return isPhoneShell(readFallbackViewportSnapshot(), getIsVscode());
 }
 
 export function subscribeFallbackViewport(listener: () => void): () => void {
@@ -127,7 +128,7 @@ export function useDimensionsViewport({
     () => buildSnapshot({ width, height, fontScale: fontScale || 1 }, memoizedSafeArea),
     [buildSnapshot, fontScale, height, memoizedSafeArea, width],
   );
-  const isCompact = isPhoneShell(snapshot);
+  const isCompact = isPhoneShell(snapshot, getIsVscode());
 
   useLayoutEffect(() => {
     publishCurrentViewportSnapshot(snapshot);

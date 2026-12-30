@@ -1339,6 +1339,7 @@ export const ar: TranslationResources = {
         openIn: "افتح مساحة العمل في{{target}}",
         openFileIn: "Open {{fileName}} in {{target}}",
         failedOpen: "فشل في فتح مساحة العمل",
+        failedOpenFile: "تعذر فتح الملف",
       },
       pr: {
         actions: {
@@ -2047,6 +2048,11 @@ export const ar: TranslationResources = {
     errorTitle: "تعذّر بدء Paseo",
     errorDescription:
       "لم يبدأ البرنامج الخفي المحلي. راجع السجلات أدناه، أو أبلغ عن المشكلة على GitHub مع إرفاق هذه السجلات.",
+    status: {
+      connecting: "جارٍ الاتصال ببرنامج Paseo الخفي…",
+      loadingWorkspaces: "جارٍ تحميل مساحات العمل الخاصة بك…",
+      opening: "جارٍ فتح هذا المجلد في Paseo…",
+    },
     logs: {
       loading: "جارٍ تحميل سجلات البرنامج الخفي...",
       unavailable: "لا توجد سجلات خفية متاحة.",

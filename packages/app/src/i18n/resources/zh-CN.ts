@@ -1301,6 +1301,7 @@ export const zhCN: TranslationResources = {
         openIn: "在 {{target}} 中打开工作区",
         openFileIn: "在 {{target}} 中打开 {{fileName}}",
         failedOpen: "打开工作区失败",
+        failedOpenFile: "无法打开文件",
       },
       pr: {
         actions: {
@@ -1993,6 +1994,11 @@ export const zhCN: TranslationResources = {
   startup: {
     errorTitle: "无法启动 Paseo",
     errorDescription: "本地守护进程未能启动。请查看下方日志，或在 GitHub 上附上这些日志报告问题。",
+    status: {
+      connecting: "正在连接 Paseo daemon…",
+      loadingWorkspaces: "正在加载你的工作区…",
+      opening: "正在用 Paseo 打开此文件夹…",
+    },
     logs: {
       loading: "正在加载守护进程日志...",
       unavailable: "没有可用的守护进程日志。",
