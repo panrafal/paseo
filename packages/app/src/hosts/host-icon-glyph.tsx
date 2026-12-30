@@ -73,6 +73,7 @@ export function HostIconGlyph({
   densitySize,
   strokeWidth,
   style,
+  foreground,
 }: {
   icon?: HostIcon;
   color?: HostColor;
@@ -80,32 +81,66 @@ export function HostIconGlyph({
   densitySize?: DensityIconSize;
   strokeWidth?: number;
   style?: StyleProp<ViewStyle>;
+  /** Paints the glyph in this color instead of `color`'s, such as a plugin's own token. */
+  foreground?: string;
 }): ReactElement {
   const uniProps = densitySize
     ? DENSITY_HOST_ICON_MAPPINGS[densitySize][color]
     : HOST_ICON_MAPPINGS[color];
-  // Omit `size` when density-sized: Unistyles merges explicit `size: undefined` over `uniProps.size`.
+  // Omit the explicit size when Unistyles supplies the density size.
   const sizeProp = densitySize ? undefined : { size };
+  // A prop wins over its mapping, but an explicit undefined would win too, so pass it only when set.
+  const colorOverride = foreground === undefined ? null : { color: foreground };
   switch (icon) {
     case "laptop":
       return (
-        <ThemedLaptop {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedLaptop
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "desktop":
       return (
-        <ThemedMonitor {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedMonitor
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "mini":
       return (
-        <ThemedComputer {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedComputer
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "workstation":
       return (
-        <ThemedPcCase {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedPcCase
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "cloud":
       return (
-        <ThemedCloud {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedCloud
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "container":
       return (
@@ -114,19 +149,38 @@ export function HostIconGlyph({
           strokeWidth={strokeWidth}
           style={style}
           uniProps={uniProps}
+          {...colorOverride}
         />
       );
     case "board":
       return (
-        <ThemedCpu {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedCpu
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "terminal":
       return (
-        <ThemedTerminal {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedTerminal
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
     case "server":
       return (
-        <ThemedServer {...sizeProp} strokeWidth={strokeWidth} style={style} uniProps={uniProps} />
+        <ThemedServer
+          {...sizeProp}
+          strokeWidth={strokeWidth}
+          style={style}
+          uniProps={uniProps}
+          {...colorOverride}
+        />
       );
   }
 }

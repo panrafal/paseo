@@ -83,6 +83,16 @@ describe("toPluginTheme", () => {
         statusSuccess: lightTheme.colors.statusSuccess,
         statusWarning: lightTheme.colors.statusWarning,
         statusDanger: lightTheme.colors.statusDanger,
+        surfaceSidebar: lightTheme.colors.surfaceSidebar,
+        surfaceSidebarHover: lightTheme.colors.surfaceSidebarHover,
+        surfaceSidebarSelected: lightTheme.colors.surfaceSidebarSelected,
+        foregroundExtraMuted: lightTheme.colors.foregroundExtraMuted,
+        foregroundSidebarHover: lightTheme.colors.foregroundSidebarHover,
+        foregroundSidebarSelected: lightTheme.colors.foregroundSidebarSelected,
+        statusDotSuccess: lightTheme.colors.statusDotSuccess,
+        statusDotWarning: lightTheme.colors.statusDotWarning,
+        statusDotDanger: lightTheme.colors.statusDotDanger,
+        statusDotRunning: lightTheme.colors.statusDotRunning,
       },
       fontSize: {
         sm: lightTheme.fontSize.sm,
@@ -103,6 +113,17 @@ describe("toPluginTheme", () => {
     expect(toPluginTheme(darkTheme).appearance).toBe("dark");
     expect(toPluginTheme(buildPluginTheme(LATTE)).appearance).toBe("light");
     expect(toPluginTheme(buildPluginTheme(MOCHA)).appearance).toBe("dark");
+  });
+
+  it("carries the appearance and sidebar tokens of a dark theme", () => {
+    expect(toPluginTheme(darkTheme)).toMatchObject({
+      appearance: "dark",
+      colors: {
+        surfaceSidebar: darkTheme.colors.surfaceSidebar,
+        surfaceSidebarSelected: darkTheme.colors.surfaceSidebarSelected,
+        statusDotRunning: darkTheme.colors.statusDotRunning,
+      },
+    });
   });
 
   it("preserves scaled interface, content, and code font sizes", () => {

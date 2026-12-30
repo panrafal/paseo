@@ -1,11 +1,15 @@
 import { createPluginReferenceApi } from "@getpaseo/plugin/client/host";
 import { router } from "expo-router";
 import { i18n } from "@/i18n/i18next";
+import { selectHostFeature } from "@/runtime/host-features";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { usePanelStore } from "@/stores/panel-store";
+import { useSessionStore } from "@/stores/session-store";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
+import { markWorkspaceUnread } from "@/workspace/mark-unread";
 import { createPluginHosts } from "../hosts";
+import { appHostAppearance } from "../hosts/appearance";
 import type { InstalledPlugin } from "../types";
 import { createPluginClientStateSource } from "./source";
 
@@ -20,9 +24,10 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
   const cached = apis.get(plugin.lifetime.signal);
   if (cached) return cached;
   const state = createPluginClientStateSource();
-  const hosts = createPluginHosts(getHostRuntimeStore(), plugin.lifetime.signal);
+  const hosts = createPluginHosts(getHostRuntimeStore(), appHostAppearance, plugin.lifetime.signal);
   const paseo = createPluginReferenceApi({
     paseo: plugin.paseo,
+    hostId: plugin.serverId,
     resolveHost: hosts.getPaseoClient,
     readProject: state.getProject,
     navigation: {
@@ -60,6 +65,12 @@ export function getPluginClientApi(plugin: InstalledPlugin): InstallationApi {
           }),
         );
       },
+    },
+    async markWorkspaceUnread(hostId, workspaceId) {
+      // COMPAT(workspaceMarkUnread): added in v0.5.0, remove gate after 2027-08-20.
+      if (!selectHostFeature(useSessionStore.getState(), hostId, "workspaceMarkUnread"))
+        throw new Error("Update the host to mark workspaces unread.");
+      await markWorkspaceUnread(hostId, workspaceId);
     },
   });
   const api = { paseo, hosts };
