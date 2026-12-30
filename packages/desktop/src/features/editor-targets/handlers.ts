@@ -8,12 +8,24 @@ const EditorTargetListInputSchema = z.object({
   workspacePath: z.string().trim().min(1).optional(),
 });
 
+const SSH_DESTINATION_PATTERN = /^[A-Za-z0-9._@:-]+$/u;
+
+const RemoteDestinationSchema = z.object({
+  kind: z.literal("ssh"),
+  host: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(SSH_DESTINATION_PATTERN, "SSH host must not contain spaces or slashes"),
+});
+
 const EditorTargetLaunchInputSchema = z.object({
   editorId: z.string().trim().min(1),
   workspacePath: z.string().trim().min(1),
   filePath: z.string().trim().min(1).optional(),
   line: z.number().int().positive().optional(),
   column: z.number().int().positive().optional(),
+  remoteDestination: RemoteDestinationSchema.optional(),
 });
 
 const DefaultAppInputSchema = z.object({
