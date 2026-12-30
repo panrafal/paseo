@@ -5,6 +5,9 @@ import type {
   DictationAudioSourceStopOptions,
 } from "./audio-source.types";
 
+// Allow device latency and buffering (128 ms on iOS) before asking the source to drain.
+const CAPTURE_TAIL_MS = 300;
+
 /** The dictation target the microphone is capturing for. */
 export interface MicrophoneHolder {
   readonly targetKey: string;
@@ -32,6 +35,7 @@ export function createDictationMicrophone(deps: {
   onHolderChange: (targetKey: string | null) => void;
 }): DictationMicrophone {
   let holder: MicrophoneHolder | null = null;
+  let finishTail: (() => void) | null = null;
   // Kept once opened: starting a recording must not wait for the native engine to initialize again.
   let source: DictationAudioSourceController | null = null;
 
@@ -66,8 +70,13 @@ export function createDictationMicrophone(deps: {
         if (!interrupted) {
           return;
         }
+        const finishConfirmedTail = finishTail;
         release(interrupted);
-        interrupted.onInterruption();
+        if (finishConfirmedTail) {
+          finishConfirmedTail();
+        } else {
+          interrupted.onInterruption();
+        }
       },
     });
     return source;
@@ -96,6 +105,24 @@ export function createDictationMicrophone(deps: {
     async stop(current, options) {
       if (holder !== current) {
         return;
+      }
+      if (options?.discard) {
+        finishTail?.();
+      } else {
+        let resolveTail!: (elapsed: boolean) => void;
+        const tail = new Promise<boolean>((resolve) => {
+          resolveTail = resolve;
+        });
+        const finish = (elapsed: boolean) => {
+          clearTimeout(timer);
+          finishTail = null;
+          resolveTail(elapsed);
+        };
+        const timer = setTimeout(() => finish(true), CAPTURE_TAIL_MS);
+        finishTail = () => finish(false);
+        if (!(await tail) || holder !== current) {
+          return;
+        }
       }
       const activeSource = openSource();
       try {
