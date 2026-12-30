@@ -38,6 +38,19 @@ function buildModelConfig(modelDir: string, engine: SttEngine): Record<string, u
   }
 }
 
+// Offline models read the end of the audio as the end of speech only when silence follows it.
+// Without it, Parakeet returned nothing for a quarter of the segments under two seconds, which is
+// what a dictation leaves behind just past an auto-commit. 0.5 s still lost some; 1 s lost none.
+const TRAILING_SILENCE_SECONDS = 1;
+
+function withTrailingSilence(samples: Float32Array, sampleRate: number): Float32Array {
+  const padded = new Float32Array(
+    samples.length + Math.round(sampleRate * TRAILING_SILENCE_SECONDS),
+  );
+  padded.set(samples);
+  return padded;
+}
+
 export interface SherpaOfflineRecognizerConfig {
   modelDir: string;
   engine: SttEngine;
@@ -125,14 +138,17 @@ export class SherpaOfflineRecognizerEngine {
     return this.recognizer.createStream() as SherpaOfflineStreamNative;
   }
 
+  /** Takes the whole utterance: an offline stream is decoded once, after a single waveform. */
   acceptWaveform(
     stream: SherpaOfflineStreamNative,
     sampleRate: number,
-    samples: Float32Array,
+    utterance: Float32Array,
   ): void {
     if (!stream || typeof stream.acceptWaveform !== "function") {
       throw new Error("Unexpected sherpa offline stream: missing acceptWaveform()");
     }
+
+    const samples = withTrailingSilence(utterance, sampleRate);
 
     // sherpa-onnx-node expects: acceptWaveform({ samples, sampleRate })
     // sherpa-onnx (WASM) expects: acceptWaveform(sampleRate, samples)
