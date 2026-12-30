@@ -22,6 +22,7 @@ import {
 import { useHostRegistryLoaded, useHosts } from "@/runtime/host-runtime";
 import { PLUGIN_THEME_PREFERENCE } from "@/styles/theme";
 import { applyAppearance } from "./apply";
+import { ColorSchemeReporter } from "./color-scheme";
 import { AppearanceSystemBars } from "./system-bars";
 import { resolveThemeSelection, selectAppearanceInput } from "./theme-selection";
 
@@ -164,6 +165,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   return (
     <ContributedThemesContext.Provider value={value}>
       <AppearanceSystemBars />
+      <ColorSchemeReporter />
       {children}
     </ContributedThemesContext.Provider>
   );

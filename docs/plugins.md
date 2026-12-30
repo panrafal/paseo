@@ -12,6 +12,12 @@ The host owns the workflow. The plugin owns its contribution.
 - To add a composer or New workspace capability, extend the owning model. Never branch on the kind of composer in the host.
 - Built-in and plugin file panels share one path for reading, watching and writing. Fix it there. Do not add a host-side loading gate for one panel.
 
+ProjectIcon uses the app query client so plugins and the sidebar share an icon cache. Its fallback
+color uses the same project view key as the sidebar.
+
+Host discovery observes the local host, machine kinds and active color scheme to resolve each host's
+appearance. The Unistyles reporter keeps the color scheme current when styles update without React.
+
 ## SDK import boundaries
 
 Classify every SDK export as shared, server or client before you add it.
