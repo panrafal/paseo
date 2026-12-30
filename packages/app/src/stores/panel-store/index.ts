@@ -15,6 +15,7 @@ import {
   migratePanelState,
   PanelPersistedStateSchema,
   reconcileOverlayTarget,
+  resolveDefaultAgentListOpen,
   selectIsAgentListOpen,
   selectIsCompactFileExplorerOpen,
   setMobilePanelTarget,
@@ -24,7 +25,7 @@ import {
   type PanelLayoutInput,
   type SortOption,
 } from "./state";
-import { isWeb } from "@/constants/platform";
+import { getIsVscode, isWeb } from "@/constants/platform";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 import type { WorkspaceRef } from "@/workspace/ref";
 export { selectPresentedMobilePanel } from "./state";
@@ -125,8 +126,6 @@ export interface PanelState {
   toggleFileTreeVisible: () => void;
 }
 
-const DEFAULT_DESKTOP_OPEN = isWeb;
-
 const PERSISTED_KEYS = [
   "desktop",
   "expandedPathsByWorkspace",
@@ -192,7 +191,7 @@ export function createPanelStore(storage: StateStorage = AsyncStorage) {
 
         // Desktop defaults based on platform
         desktop: {
-          agentListOpen: DEFAULT_DESKTOP_OPEN,
+          agentListOpen: resolveDefaultAgentListOpen({ isWeb, isVscode: getIsVscode() }),
           focusModeEnabled: false,
         },
 

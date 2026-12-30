@@ -33,6 +33,7 @@ export function createWorkspaceFileCommands(
 
   const files: WorkspaceFileCommands = {
     open(location, parentTabId) {
+      if (host.openTarget.openExternalFile?.(location, live()?.directory ?? null)) return;
       const target = toFileTarget(location);
       if (!target) {
         return;
@@ -46,6 +47,7 @@ export function createWorkspaceFileCommands(
       }
     },
     openPreferred(input) {
+      if (host.openTarget.openExternalFile?.(input.location, live()?.directory ?? null)) return;
       const target = toFileTarget(input.location);
       const screen = live();
       if (!target || !screen) {
@@ -64,6 +66,7 @@ export function createWorkspaceFileCommands(
         commands.panes.focus(paneId);
       }
       if (request.disposition === "side") {
+        if (host.openTarget.openExternalFile?.(request.location, live()?.directory ?? null)) return;
         const target = toFileTarget(request.location);
         if (!target) {
           return;

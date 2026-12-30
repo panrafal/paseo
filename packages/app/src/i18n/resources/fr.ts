@@ -1336,6 +1336,7 @@ export const fr: TranslationResources = {
         setUpRemoteHost: "Configurer l'ouverture de cet hôte dans un éditeur",
         setUpToast:
           "Pour ouvrir {{host}} dans un éditeur, renseignez son hôte SSH sous Ouvrir dans l'éditeur.",
+        failedOpenFile: "Impossible d’ouvrir le fichier",
       },
       pr: {
         actions: {
@@ -2057,6 +2058,11 @@ export const fr: TranslationResources = {
     errorTitle: "Impossible de démarrer Paseo",
     errorDescription:
       "Le daemon local n’a pas démarré. Consultez les journaux ci-dessous ou signalez le problème sur GitHub avec ces journaux.",
+    status: {
+      connecting: "Connexion au démon Paseo…",
+      loadingWorkspaces: "Chargement de vos espaces de travail…",
+      opening: "Ouverture de ce dossier dans Paseo…",
+    },
     logs: {
       loading: "Chargement des journaux du daemon…",
       unavailable: "Aucun journal du daemon disponible.",

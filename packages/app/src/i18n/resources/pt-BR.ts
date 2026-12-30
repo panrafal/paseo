@@ -1322,6 +1322,7 @@ export const ptBR: TranslationResources = {
         openIn: "Abrir workspace em {{target}}",
         openFileIn: "Abrir {{fileName}} em {{target}}",
         failedOpen: "Falha ao abrir workspace",
+        failedOpenFile: "Falha ao abrir arquivo",
         setUp: "Configurar…",
         setUpRemoteHost: "Configurar a abertura deste host em um editor",
         setUpToast: "Para abrir {{host}} em um editor, defina o host SSH dele em Abrir no editor.",
@@ -2022,6 +2023,11 @@ export const ptBR: TranslationResources = {
     errorTitle: "Não foi possível iniciar o Paseo",
     errorDescription:
       "O daemon local não iniciou. Verifique os logs abaixo ou relate o problema no GitHub com estes logs.",
+    status: {
+      connecting: "Conectando ao daemon do Paseo…",
+      loadingWorkspaces: "Carregando workspaces…",
+      opening: "Abrindo esta pasta no Paseo…",
+    },
     logs: {
       loading: "Carregando logs do daemon...",
       unavailable: "Nenhum log do daemon disponível.",

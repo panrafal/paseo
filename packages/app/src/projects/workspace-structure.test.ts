@@ -33,6 +33,7 @@ function project(input: {
 function workspace(id: string, projectId: string | null, root: string): WorkspaceDescriptor {
   return {
     createdAt: null,
+    activityAt: null,
     lastUserMessageAt: null,
     id,
     projectId,

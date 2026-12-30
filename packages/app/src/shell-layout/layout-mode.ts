@@ -1,5 +1,6 @@
 import { Dimensions } from "react-native";
 import { supportsDesktopPaneSplits } from "@/constants/layout";
+import { getIsVscode } from "@/constants/platform";
 import { isCompactViewportWidth } from "./viewport-model";
 
 /**
@@ -22,5 +23,7 @@ export function resolveInitialWorkspaceLayoutMode(): WorkspaceLayoutMode {
   if (!Number.isFinite(width) || width <= 0) {
     return resolveWorkspaceLayoutMode({ canDockSidebars: true });
   }
-  return resolveWorkspaceLayoutMode({ canDockSidebars: !isCompactViewportWidth(width) });
+  return resolveWorkspaceLayoutMode({
+    canDockSidebars: !isCompactViewportWidth(width, getIsVscode()),
+  });
 }

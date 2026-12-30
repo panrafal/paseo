@@ -1342,6 +1342,7 @@ export const ru: TranslationResources = {
         openIn: "Открыть рабочее пространство в {{target}}",
         openFileIn: "Открыть {{fileName}} в {{target}}",
         failedOpen: "Не удалось открыть рабочее пространство",
+        failedOpenFile: "Не удалось открыть файл",
         setUp: "Настроить…",
         setUpRemoteHost: "Настроить открытие этого хоста в редакторе",
         setUpToast:
@@ -2052,6 +2053,11 @@ export const ru: TranslationResources = {
     errorTitle: "Не удалось запустить Paseo",
     errorDescription:
       "Локальный демон не запустился. Проверьте журналы ниже или сообщите о проблеме на GitHub, приложив эти журналы.",
+    status: {
+      connecting: "Подключение к демону Paseo…",
+      loadingWorkspaces: "Загрузка ваших рабочих областей…",
+      opening: "Открытие этой папки в Paseo…",
+    },
     logs: {
       loading: "Загрузка журналов демона...",
       unavailable: "Журналы демона отсутствуют.",

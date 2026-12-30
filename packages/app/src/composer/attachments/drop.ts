@@ -15,6 +15,28 @@ const defaultRuntime: DroppedAttachmentsRuntime = {
   readDesktopFileBytes,
 };
 
+/**
+ * Separates browser file URI drops that point at a raster image. `droppedItemsToSelectedFiles` skips those —
+ * an image belongs in the composer as an image attachment, not as an uploaded file — so a caller
+ * that does not persist them first drops the image on the floor. Desktop path drops are persisted
+ * by the native drop delivery path.
+ */
+export function splitDroppedImagePaths(items: readonly DroppedItem[]): {
+  imagePaths: string[];
+  otherItems: DroppedItem[];
+} {
+  const imagePaths: string[] = [];
+  const otherItems: DroppedItem[] = [];
+  for (const item of items) {
+    if (item.kind === "file-uri" && isRasterImagePath(item.path)) {
+      imagePaths.push(item.path);
+      continue;
+    }
+    otherItems.push(item);
+  }
+  return { imagePaths, otherItems };
+}
+
 export function droppedItemsToSelectedFiles(
   items: DroppedItem[],
   runtime: DroppedAttachmentsRuntime = defaultRuntime,
@@ -30,7 +52,7 @@ export function droppedItemsToSelectedFiles(
       continue;
     }
 
-    if (item.isDirectory || isRasterImagePath(item.path)) {
+    if ((item.kind === "desktop-path" && item.isDirectory) || isRasterImagePath(item.path)) {
       continue;
     }
     files.push(selectedFileFromDesktopPath(item.path, runtime.readDesktopFileBytes));
