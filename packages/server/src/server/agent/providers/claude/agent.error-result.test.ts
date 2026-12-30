@@ -13,6 +13,9 @@ interface ScriptedTurn {
   before?: string;
   after?: string;
   isError: boolean;
+  result?: string;
+  stopReason?: string;
+  apiErrorStatus?: number;
   subtype?:
     | "error_max_turns"
     | "error_during_execution"
@@ -69,8 +72,9 @@ function scriptedQuery(turns: ScriptedTurn[]): ClaudeQueryFactory {
           is_error: turn.isError,
           ...(turn.subtype ? { errors: ["Reached maximum number of turns (1)"] } : {}),
           num_turns: 1,
-          result: turn.isError ? (turn.errorReply ?? "") : (turn.after ?? turn.errorReply ?? ""),
-          stop_reason: "stop_sequence",
+          result: turn.result ?? turn.after ?? turn.errorReply ?? "",
+          stop_reason: turn.stopReason ?? "stop_sequence",
+          api_error_status: turn.apiErrorStatus,
           total_cost_usd: turn.usage?.totalCostUsd ?? 0,
           usage: {
             input_tokens: turn.usage?.inputTokens ?? 0,
@@ -131,6 +135,24 @@ function terminal(events: Awaited<ReturnType<typeof runTurns>>[number]) {
       event.type === "turn_canceled",
   );
 }
+
+test("a flagged end_turn that repeats the final model reply completes once", async () => {
+  const turn = { after: "Done.", isError: true, stopReason: "end_turn" };
+  const [completed, different, apiError, stopped, synthetic] = await runTurns([
+    turn,
+    { ...turn, result: LIMIT },
+    { ...turn, apiErrorStatus: 529 },
+    { ...turn, stopReason: "max_tokens" },
+    { before: "Done.", errorReply: "Done.", isError: true, stopReason: "end_turn" },
+  ]);
+
+  expect(terminal(completed)).toMatchObject({ type: "turn_completed" });
+  expect(assistantTexts(completed)).toEqual(["Done."]);
+  expect(terminal(different)).toMatchObject({ type: "turn_failed", error: LIMIT });
+  for (const failed of [apiError, stopped, synthetic]) {
+    expect(terminal(failed)).toMatchObject({ type: "turn_failed" });
+  }
+});
 
 test("a turn Claude Code ends on an API error fails with the error, shown once", async () => {
   const [limited, overloaded, next] = await runTurns([
