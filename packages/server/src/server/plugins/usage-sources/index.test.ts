@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { UsageReportEntry } from "@getpaseo/protocol/messages";
 import type { UsageScope } from "@getpaseo/plugin/server/usage";
 import type { HostUsageProvider, ProviderUsageEnvironment } from "../../agent/agent-sdk-types.js";
@@ -53,55 +53,44 @@ test("switching a shared Claude home replaces the account without borrowing its 
     const defaultHome = join(root, "default");
     const otherHome = join(root, "other");
     await Promise.all([mkdir(defaultHome), mkdir(otherHome)]);
-    const login = (home: string, token: string) =>
+    const login = (home: string, account: string) =>
       writeFile(
-        join(home, ".credentials.json"),
-        JSON.stringify({ claudeAiOauth: { accessToken: token } }),
+        join(home, ".claude.json"),
+        JSON.stringify({
+          oauthAccount: {
+            accountUuid: account,
+            organizationUuid: "org",
+            emailAddress: `${account}@example.com`,
+          },
+        }),
       );
     await login(defaultHome, "old");
 
-    const sessions = new Map([
-      [
-        "default",
-        {
-          sessionKey: "first",
-          provider: "claude",
-          env: { HOME: root, CLAUDE_CONFIG_DIR: defaultHome },
-        },
-      ],
-    ]);
+    const session = (sessionKey: string, configDir: string) => ({
+      sessionKey,
+      provider: "claude",
+      env: { HOME: root, CLAUDE_CONFIG_DIR: configDir },
+    });
+    const sessions = new Map([["default", session("first", defaultHome)]]);
     const registry = new UsageSourceRegistry(Date.now, 300_000, undefined, {
       hasAgent: (id) => sessions.has(id),
       usageSession: (id) => sessions.get(id) ?? null,
     });
-    const usageTokens: string[] = [];
-    const fetchApi: typeof fetch = async (url, init) => {
-      const token = new Headers(init?.headers).get("Authorization")?.split(" ")[1];
-      if (!token) throw new Error("Missing fixture token");
-      const account = token === "rotated" ? "old" : token;
-      if (String(url).endsWith("/profile")) {
-        return Response.json({
-          account: { uuid: account, email: account + "@example.com" },
-          organization: { uuid: "org" },
-        });
-      }
-      usageTokens.push(token);
-      return Response.json({ five_hour: { utilization: account === "old" ? 100 : 17 } });
-    };
+    const usedPct = new Map([[defaultHome, 100]]);
+    const reads: Array<string | undefined> = [];
     registry.register({
       id: "claude",
       label: "Claude",
       discover: (scope) =>
-        discoverClaude(
-          scope,
-          {
-            home: root,
-            env: { CLAUDE_CONFIG_DIR: defaultHome },
-            platform: "linux",
-          },
-          fetchApi,
-        ),
-      fetch: (input) => fetchClaudeUsage(claudeInputSchema.parse(input), fetchApi),
+        discoverClaude(scope, { home: root, env: { CLAUDE_CONFIG_DIR: defaultHome } }),
+      fetch: (input) =>
+        fetchClaudeUsage(claudeInputSchema.parse(input), async ({ configDir }) => {
+          reads.push(configDir);
+          return {
+            available: true,
+            rateLimits: { five_hour: { utilization: usedPct.get(configDir ?? "") } },
+          };
+        }),
     });
     const usage = (reports: Awaited<ReturnType<typeof registry.listReports>>) =>
       Object.fromEntries(
@@ -111,13 +100,9 @@ test("switching a shared Claude home replaces the account without borrowing its 
     expect(usage(await registry.listReports({ agentId: "default" }))).toEqual({
       "old@example.com": 100,
     });
-    await login(defaultHome, "rotated");
-    expect(
-      usage(await registry.listReports({ reportIds: ["claude:old.org"], forceRefresh: true })),
-    ).toEqual({ "old@example.com": 100 });
-    expect(usageTokens).toContain("rotated");
     await login(defaultHome, "new");
-    usageTokens.length = 0;
+    usedPct.set(defaultHome, 17);
+    reads.length = 0;
     const [stale] = await registry.listReports({
       reportIds: ["claude:old.org"],
       forceRefresh: true,
@@ -127,7 +112,7 @@ test("switching a shared Claude home replaces the account without borrowing its 
       error: "This Claude login now belongs to a different account. Refresh the usage list.",
     });
     expect.soft(stale?.lastSuccessful?.report.windows[0]?.usedPct).toBe(100);
-    expect.soft(usageTokens).toEqual([]);
+    expect.soft(reads).toEqual([]);
 
     const host = await registry.listReports({ forceRefresh: true });
     expect.soft(usage(host)).toEqual({ "new@example.com": 17 });
@@ -136,11 +121,8 @@ test("switching a shared Claude home replaces the account without borrowing its 
       .toEqual({ "new@example.com": 17 });
 
     await login(otherHome, "old");
-    sessions.set("other", {
-      sessionKey: "second",
-      provider: "claude",
-      env: { HOME: root, CLAUDE_CONFIG_DIR: otherHome },
-    });
+    usedPct.set(otherHome, 100);
+    sessions.set("other", session("second", otherHome));
     await registry.listReports({ agentId: "other" });
     expect(usage(await registry.listReports({ forceRefresh: true }))).toEqual({
       "new@example.com": 17,
@@ -4241,4 +4223,175 @@ test("a source is told which provider instance a configured scope belongs to", a
     { id: "acme-work", label: "Acme (Work)", dir: "/homes/acme-work" },
     { id: "other-work", label: "Other (Work)" },
   ]);
+});
+
+describe("a source whose observations replace fetching", () => {
+  const HOUR = 3_600_000;
+  const MINUTE = 60_000;
+
+  function setup() {
+    let now = Date.parse("2026-12-01T00:00:00.000Z");
+    const start = now;
+    let failure: string | undefined;
+    const fetch = vi.fn(async () =>
+      failure
+        ? { status: "error", error: failure }
+        : {
+            status: "available",
+            planLabel: "Max",
+            windows: [
+              { id: "weekly", label: "Weekly", usedPct: 50, durationSeconds: 604_800 },
+              {
+                id: "weekly_model_fable",
+                label: "Weekly · Fable",
+                usedPct: 30,
+                durationSeconds: 604_800,
+                resetsAt: new Date(start + 10 * HOUR).toISOString(),
+              },
+            ],
+          },
+    );
+    const registry = new UsageSourceRegistry(
+      () => now,
+      300_000,
+      { warn: () => {} },
+      {
+        hasAgent: () => true,
+        usageSession: () => ({ provider: "claude", env: {}, sessionKey: "session" }),
+      },
+    );
+    registry.register({
+      id: "claude",
+      label: "Claude",
+      cacheTtlMs: HOUR,
+      observationTtlMs: HOUR,
+      discover: async () => [{ key: "work", label: "work@example.test", input: {} }],
+      fetch,
+    });
+    return {
+      registry,
+      fetch,
+      at: (offset: number) => {
+        now = start + offset;
+      },
+      failWith: (error: string | undefined) => {
+        failure = error;
+      },
+      observe: (weekly: number) =>
+        registry.observeUsage("agent", {
+          sourceId: "claude",
+          windows: [
+            { id: "five_hour", label: "Session", usedPct: 5, durationSeconds: 18_000 },
+            { id: "weekly", label: "Weekly", usedPct: weekly, durationSeconds: 604_800 },
+          ],
+        }),
+      windows: async (options: { forceRefresh?: boolean } = {}) => {
+        const [entry] = await registry.listReports(options);
+        if (entry?.report.status !== "available") throw new Error("Expected usage");
+        return entry.report.windows.map((window) => [window.id, window.usedPct]);
+      },
+    };
+  }
+
+  test("an observation answers the first request, with nothing fetched before", async () => {
+    const { registry, fetch, observe } = setup();
+    await observe(61);
+    const [entry] = await registry.listReports();
+    expect(entry).toMatchObject({
+      id: "claude:work",
+      account: { label: "work@example.test" },
+      fetchedAt: "2026-12-01T00:00:00.000Z",
+      report: { status: "available", windows: [{ usedPct: 5 }, { usedPct: 61 }] },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("fetches only after an hour without an observation, explicit refreshes included", async () => {
+    const { fetch, at, observe, windows } = setup();
+    for (let elapsed = 0; elapsed < 5 * HOUR; elapsed += 50 * MINUTE) {
+      at(elapsed);
+      await observe(60);
+      at(elapsed + 49 * MINUTE);
+      await windows();
+      await windows({ forceRefresh: true });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+
+    at(5 * HOUR + 60 * MINUTE - 1);
+    await observe(70);
+    at(6 * HOUR + 60 * MINUTE - 2);
+    await windows({ forceRefresh: true });
+    expect(fetch).not.toHaveBeenCalled();
+    at(6 * HOUR + 60 * MINUTE - 1);
+    expect(await windows()).toEqual([
+      ["weekly", 50],
+      ["weekly_model_fable", 30],
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("with no agent working, fetches once an hour or when the user refreshes", async () => {
+    const { fetch, at, windows } = setup();
+    for (let elapsed = 0; elapsed < 2 * HOUR; elapsed += 5 * MINUTE) {
+      at(elapsed);
+      await windows();
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await windows({ forceRefresh: true });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  test("an observation adds its limits to the fetched ones and keeps the rest until they reset", async () => {
+    const { registry, at, observe, windows } = setup();
+    const announced: string[] = [];
+    registry.subscribe((entry) => announced.push(entry.id));
+    await windows();
+    at(MINUTE);
+    await observe(62);
+    expect(announced).toEqual(["claude:work"]);
+    expect(await windows()).toEqual([
+      ["five_hour", 5],
+      ["weekly", 62],
+      ["weekly_model_fable", 30],
+    ]);
+    expect((await registry.listReports())[0]?.report).toMatchObject({ planLabel: "Max" });
+    at(10 * HOUR);
+    await observe(1);
+    expect(await windows()).toEqual([
+      ["five_hour", 5],
+      ["weekly", 1],
+    ]);
+  });
+
+  test("an observation replaces a failed fetch", async () => {
+    const { registry, fetch, observe, failWith } = setup();
+    failWith("Claude Code is missing");
+    expect((await registry.listReports())[0]?.report.status).toBe("error");
+    await observe(63);
+    const [entry] = await registry.listReports({ forceRefresh: true });
+    expect(entry?.report).toMatchObject({ status: "available" });
+    expect(entry).not.toHaveProperty("loginErrors");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("an account change drops what was observed for the old one", async () => {
+    const { registry, fetch, observe } = setup();
+    await registry.listReports();
+    await observe(64);
+    registry.unregister("claude");
+    registry.register({
+      id: "claude",
+      label: "Claude",
+      providers: ["claude"],
+      observationTtlMs: HOUR,
+      discover: async () => [{ key: "work", input: {} }],
+      fetch,
+    });
+    await registry.listReports();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await observe(65);
+    registry.invalidateProviders(["claude"]);
+    await registry.listReports();
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
 });
