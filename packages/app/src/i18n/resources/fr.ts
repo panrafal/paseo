@@ -1092,6 +1092,15 @@ export const fr: TranslationResources = {
           pending: "Publication...",
           success: "Publiée",
         },
+        resetToUpstream: {
+          label: "Réinitialiser sur origin",
+          pending: "Réinitialisation...",
+          success: "Réinitialisé sur origin",
+          confirmTitle: "Réinitialiser sur origin ?",
+          confirmMessage:
+            "Cette branche et son upstream ont tous deux changé. La réinitialisation supprime vos commits locaux et les modifications non commitées, et aligne la branche sur son upstream.",
+          confirm: "Réinitialiser",
+        },
         forcePush: {
           label: "Forcer le push",
           pending: "Push en cours...",
@@ -1197,6 +1206,7 @@ export const fr: TranslationResources = {
         toasts: {
           failedFetch: "Échec du fetch",
           failedSync: "Échec de la synchronisation",
+          failedResetToUpstream: "Impossible de réinitialiser sur origin",
           failedForcePush: "Échec du push forcé",
           failedCommitAndPush: "Échec du commit et push",
           failedCommitPushAndCreatePr: "Échec du commit, du push et de la création de la PR",

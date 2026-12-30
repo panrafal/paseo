@@ -1082,6 +1082,15 @@ export const en = {
           pending: "Publishing...",
           success: "Published",
         },
+        resetToUpstream: {
+          label: "Reset to origin",
+          pending: "Resetting...",
+          success: "Reset to origin",
+          confirmTitle: "Reset to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Resetting discards your local commits and any uncommitted changes, and makes this branch match its upstream.",
+          confirm: "Reset",
+        },
         forcePush: {
           label: "Force Push",
           pending: "Pushing...",
@@ -1185,6 +1194,7 @@ export const en = {
         toasts: {
           failedFetch: "Failed to fetch",
           failedSync: "Failed to sync",
+          failedResetToUpstream: "Failed to reset to origin",
           failedForcePush: "Failed to force push",
           failedCommitAndPush: "Failed to commit and push",
           failedCommitPushAndCreatePr: "Failed to commit, push and create PR",

@@ -1087,6 +1087,15 @@ export const ja: TranslationResources = {
           pending: "公開中...",
           success: "公開しました",
         },
+        resetToUpstream: {
+          label: "origin にリセット",
+          pending: "リセット中...",
+          success: "origin にリセットしました",
+          confirmTitle: "origin にリセットしますか？",
+          confirmMessage:
+            "このブランチとアップストリームの両方に変更があります。リセットするとローカルのコミットと未コミットの変更が破棄され、このブランチはアップストリームと同じになります。",
+          confirm: "リセット",
+        },
         forcePush: {
           label: "強制プッシュ",
           pending: "プッシュ中...",
@@ -1191,6 +1200,7 @@ export const ja: TranslationResources = {
         toasts: {
           failedFetch: "フェッチに失敗しました",
           failedSync: "同期に失敗しました",
+          failedResetToUpstream: "origin へのリセットに失敗しました",
           failedForcePush: "強制プッシュに失敗しました",
           failedCommitAndPush: "コミットとプッシュに失敗しました",
           failedCommitPushAndCreatePr: "コミット、プッシュ、PR の作成に失敗しました",

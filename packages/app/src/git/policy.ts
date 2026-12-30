@@ -16,6 +16,7 @@ export type GitActionId =
   | "pull"
   | "pull-rebase"
   | "push"
+  | "reset-to-upstream"
   | "force-push"
   | "sync"
   | "commit"
@@ -215,6 +216,7 @@ export interface BuildGitActionsInput extends SyncRemotes {
   fetchState: CheckoutFetchState | null;
   /** The host can run Fetch, Sync, Pull (Rebase) and Force Push. */
   supportsRemoteOps: boolean;
+  supportsResetToUpstream?: boolean;
   shipDefault: "merge" | "pr";
   runtime: Record<GitActionId, GitActionRuntimeState>;
 }
@@ -284,12 +286,19 @@ export function actionsWithoutPrimary(gitActions: GitActions): GitAction[] {
 function getActionGroups(input: BuildGitActionsInput): GitActionId[][] {
   const remoteOps = input.supportsRemoteOps;
   const feature = !input.isOnBaseBranch;
+  const canReset =
+    input.supportsResetToUpstream &&
+    input.hasPullRemote &&
+    input.upstream === "tracked" &&
+    (input.aheadOfOrigin ?? 0) > 0 &&
+    (input.behindOfOrigin ?? 0) > 0;
   const sync: GitActionId[] = [
     ...(remoteOps ? (["fetch"] as const) : []),
     "pull",
     ...(remoteOps ? (["pull-rebase"] as const) : []),
     "push",
     ...(remoteOps ? (["force-push", "sync"] as const) : []),
+    ...(canReset ? (["reset-to-upstream"] as const) : []),
   ];
   const commit: GitActionId[] = [
     "commit",
@@ -418,6 +427,10 @@ function presentAction(input: BuildGitActionsInput, id: GitActionId): ActionPres
         commandId: "paseo.git.push",
         ...labelsFor(input, getPushLabelKey(input)),
         unavailableMessage: getPushUnavailableMessage(input),
+      };
+    case "reset-to-upstream":
+      return {
+        ...labelsFor(input, "resetToUpstream"),
       };
     case "force-push":
       return {

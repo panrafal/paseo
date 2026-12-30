@@ -3,6 +3,8 @@ import Archive from "lucide-react-native/icons/archive";
 import ArrowDownUp from "lucide-react-native/icons/arrow-down-up";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import CloudUpload from "lucide-react-native/icons/cloud-upload";
+import ArrowUpFromLine from "lucide-react-native/icons/arrow-up-from-line";
+import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Download from "lucide-react-native/icons/download";
 import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
 import GitMerge from "lucide-react-native/icons/git-merge";
@@ -11,6 +13,8 @@ import Upload from "lucide-react-native/icons/upload";
 import type { Theme } from "@/styles/theme";
 
 const ThemedGitCommitHorizontal = withUnistyles(GitCommitHorizontal);
+const ThemedArrowUpFromLine = withUnistyles(ArrowUpFromLine);
+const ThemedRotateCcw = withUnistyles(RotateCcw);
 const ThemedDownload = withUnistyles(Download);
 const ThemedCloudDownload = withUnistyles(CloudDownload);
 const ThemedCloudUpload = withUnistyles(CloudUpload);
@@ -23,6 +27,8 @@ const ThemedArchive = withUnistyles(Archive);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
 export const GIT_ACTION_ICONS = {
+  commitAndPush: <ThemedArrowUpFromLine size={16} uniProps={mutedColorMapping} />,
+  resetToUpstream: <ThemedRotateCcw size={16} uniProps={mutedColorMapping} />,
   commit: <ThemedGitCommitHorizontal size={16} uniProps={mutedColorMapping} />,
   fetch: <ThemedCloudDownload size={16} uniProps={mutedColorMapping} />,
   pull: <ThemedDownload size={16} uniProps={mutedColorMapping} />,

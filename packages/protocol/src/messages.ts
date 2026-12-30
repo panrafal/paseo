@@ -3181,6 +3181,12 @@ export const CheckoutPushRequestSchema = z.object({
   requestId: z.string(),
 });
 
+export const CheckoutResetToUpstreamRequestSchema = z.object({
+  type: z.literal("checkout.reset_to_upstream.request"),
+  cwd: z.string(),
+  requestId: z.string(),
+});
+
 export const CheckoutRefreshRequestSchema = z.object({
   type: z.literal("checkout.refresh.request"),
   cwd: z.string(),
@@ -4513,6 +4519,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutFetchRequestSchema,
   CheckoutSyncRequestSchema,
   CheckoutDiscardChangesRequestSchema,
+  CheckoutResetToUpstreamRequestSchema,
   CheckoutPrCreateRequestSchema,
   CheckoutPrMergeRequestSchema,
   CheckoutForgeSetAutoMergeRequestSchema,
@@ -5142,6 +5149,9 @@ export const ServerInfoStatusPayloadSchema = z
         // The host keeps its password and access control apart, so an owner can turn access
         // control on or off while a password is set. Older hosts hold it on.
         independentHostPassword: z.boolean().optional(),
+        // COMPAT(checkoutDivergedSync): added in v0.19.0, remove gate after 2027-06-03.
+        // Older daemons have no reset-to-upstream RPC.
+        checkoutDivergedSync: z.boolean().optional(),
       })
       .optional(),
   })
@@ -7394,6 +7404,16 @@ export const CheckoutDiscardChangesResponseSchema = z.object({
   }),
 });
 
+export const CheckoutResetToUpstreamResponseSchema = z.object({
+  type: z.literal("checkout.reset_to_upstream.response"),
+  payload: z.object({
+    cwd: z.string(),
+    success: z.boolean(),
+    error: CheckoutErrorSchema.nullable(),
+    requestId: z.string(),
+  }),
+});
+
 export const CheckoutCommitsListResponseSchema = z.object({
   type: z.literal("checkout.commits.list.response"),
   payload: z.object({
@@ -9253,6 +9273,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutFetchResponseSchema,
   CheckoutSyncResponseSchema,
   CheckoutDiscardChangesResponseSchema,
+  CheckoutResetToUpstreamResponseSchema,
   CheckoutPrCreateResponseSchema,
   CheckoutPrMergeResponseSchema,
   CheckoutForgeSetAutoMergeResponseSchema,
@@ -9704,6 +9725,8 @@ export type CheckoutSyncRequest = z.infer<typeof CheckoutSyncRequestSchema>;
 export type CheckoutSyncResponse = z.infer<typeof CheckoutSyncResponseSchema>;
 export type CheckoutDiscardChangesRequest = z.infer<typeof CheckoutDiscardChangesRequestSchema>;
 export type CheckoutDiscardChangesResponse = z.infer<typeof CheckoutDiscardChangesResponseSchema>;
+export type CheckoutResetToUpstreamRequest = z.infer<typeof CheckoutResetToUpstreamRequestSchema>;
+export type CheckoutResetToUpstreamResponse = z.infer<typeof CheckoutResetToUpstreamResponseSchema>;
 export type CheckoutCommitFile = z.infer<typeof CheckoutCommitFileSchema>;
 export type CheckoutCommit = z.infer<typeof CheckoutCommitSchema>;
 export type CheckoutCommitsListRequest = z.infer<typeof CheckoutCommitsListRequestSchema>;
