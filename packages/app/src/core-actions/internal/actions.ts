@@ -14,6 +14,8 @@ interface CoreActionDefinition {
  */
 export const CORE_ACTIONS: readonly CoreActionDefinition[] = [
   // App shell
+  { id: "paseo.navigation.history.back", title: "History back" },
+  { id: "paseo.navigation.history.forward", title: "History forward" },
   { id: "paseo.project.open", title: "Open project" },
   { id: "paseo.workspace.new", title: "New workspace" },
   { id: "paseo.command-center.toggle", title: "Toggle command center" },

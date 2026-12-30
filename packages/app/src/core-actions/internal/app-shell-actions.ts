@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useRouter } from "expo-router";
 import { useActionHandler, useActionRegistry } from "@/actions";
 import { getDisplayPlatform, useKeybindings } from "@/keyboard";
+import { useRouteHistory } from "@/navigation/route-history";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import {
   useGetCurrentRouteLocation,
@@ -68,6 +69,7 @@ export function useAppShellActions({
   const bindings = useKeybindings();
   const getRouteLocation = useGetCurrentRouteLocation();
   const router = useRouter();
+  const navigateRouteHistory = useRouteHistory();
   const openProjectPicker = useOpenAddProject();
   const pendingJumpRef = useRef<PendingWorkspaceJump | null>(null);
 
@@ -88,6 +90,7 @@ export function useAppShellActions({
 
   const shell: AppShell = {
     pathname: () => getRouteLocation().pathname,
+    navigateRouteHistory,
     isMobile: () => isMobile,
     router: {
       push: (route) => router.push(route as Parameters<typeof router.push>[0]),
