@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { router } from "expo-router";
 import {
   isPaseoInternalLinkTarget,
   type PaseoInternalLinkTarget,
@@ -6,10 +7,12 @@ import {
 import { listenToDesktopEvent } from "@/desktop/electron/events";
 import { getDesktopHost } from "@/desktop/host";
 import { useStableEvent } from "@/hooks/use-stable-event";
+import { readNewWorkspaceDeepLinkRoute } from "@/navigation/new-workspace-route-params";
 import { openInternalLink } from "@/navigation/open-internal-link";
 
 type DesktopNavigationEventPayload =
   | PaseoInternalLinkTarget
+  | { kind: "new-workspace"; route: string }
   | { serverId?: unknown; agentId?: unknown };
 
 function normalizeDesktopNavigationPayload(
@@ -30,8 +33,16 @@ function normalizeDesktopNavigationPayload(
   return { kind: "agent", serverId, agentId };
 }
 
-export function AgentNavigationListener() {
+export function DesktopNavigationListener() {
   const openNavigation = useStableEvent((payload: DesktopNavigationEventPayload | null) => {
+    if (payload && "kind" in payload && payload.kind === "new-workspace") {
+      const route =
+        typeof payload.route === "string" ? readNewWorkspaceDeepLinkRoute(payload.route) : null;
+      if (route) {
+        router.push(route);
+      }
+      return;
+    }
     const target = normalizeDesktopNavigationPayload(payload);
     if (!target) {
       return;
