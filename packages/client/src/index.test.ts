@@ -4202,8 +4202,13 @@ const ATTENTION_EVENT: PaseoAgentAttentionEvent = {
   timestamp: "2026-05-16T00:00:00.000Z",
 };
 
-function sendAttention(ws: FakeWebSocket, subscriptionId: string): void {
-  const { type: _type, ...attention } = ATTENTION_EVENT;
+function sendAttention(
+  ws: FakeWebSocket,
+  subscriptionId: string,
+  reason: "permission" | "notify" = "permission",
+): void {
+  const { type: _type, ...rest } = ATTENTION_EVENT;
+  const attention = { ...rest, reason };
   const notification = {
     title: "Agent needs permission",
     body: "Run a command",
@@ -4236,6 +4241,16 @@ test("an attention subscription delivers events without notification fields", as
     requestId: expect.any(String),
   });
 
+  sendAttention(ws, "attention-1");
+
+  expect(events).toStrictEqual([ATTENTION_EVENT]);
+  await client.close();
+});
+
+test("an attention subscription skips messages sent with paseo notify", async () => {
+  const { client, ws, events } = await subscribeAttention();
+
+  sendAttention(ws, "attention-1", "notify");
   sendAttention(ws, "attention-1");
 
   expect(events).toStrictEqual([ATTENTION_EVENT]);

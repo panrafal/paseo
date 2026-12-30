@@ -164,6 +164,9 @@ module.exports = ({ config } = {}) => {
     ios: {
       icon: "./assets/images/Paseo.icon",
       supportsTablet: true,
+      entitlements: {
+        "com.apple.developer.usernotifications.time-sensitive": true,
+      },
       infoPlist: {
         NSMicrophoneUsageDescription: "This app needs access to the microphone for voice commands.",
         ITSAppUsesNonExemptEncryption: false,

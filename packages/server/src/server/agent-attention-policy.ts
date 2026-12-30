@@ -25,6 +25,7 @@ interface ComputeNotificationPlanInput {
   focusTarget: AttentionFocusTarget | null;
   // Whether a push notification is allowed when no client is present.
   pushEligible: boolean;
+  forcePush?: boolean;
   nowMs: number;
 }
 
@@ -45,6 +46,7 @@ export function computeNotificationPlan({
   allStates,
   focusTarget,
   pushEligible,
+  forcePush = false,
   nowMs,
 }: ComputeNotificationPlanInput): NotificationPlan {
   let mostRecentPresentIndex: number | null = null;
@@ -60,7 +62,7 @@ export function computeNotificationPlan({
       continue;
     }
 
-    if (state.appVisible && isFocusedOnTarget(state, focusTarget)) {
+    if (!forcePush && state.appVisible && isFocusedOnTarget(state, focusTarget)) {
       return { inAppRecipientIndex: null, shouldPush: false, suppressedByFocus: true };
     }
 
@@ -73,12 +75,16 @@ export function computeNotificationPlan({
   if (mostRecentPresentIndex !== null) {
     return {
       inAppRecipientIndex: mostRecentPresentIndex,
-      shouldPush: false,
+      shouldPush: forcePush,
       suppressedByFocus: false,
     };
   }
 
-  return { inAppRecipientIndex: null, shouldPush: pushEligible, suppressedByFocus: false };
+  return {
+    inAppRecipientIndex: null,
+    shouldPush: forcePush || pushEligible,
+    suppressedByFocus: false,
+  };
 }
 
 export function isPushEligibleAttentionReason(_reason: AgentAttentionReason): boolean {
