@@ -1,4 +1,6 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import type { OutputMute } from "@/audio/output-mute";
+import { generateMessageId } from "@/types/stream";
 import type {
   DictationAudioSourceConfig,
   DictationAudioSourceController,
@@ -32,6 +34,7 @@ export function createDictationMicrophone(deps: {
   onHolderChange: (targetKey: string | null) => void;
 }): DictationMicrophone {
   let holder: MicrophoneHolder | null = null;
+  let releaseKeepAwake: (() => void) | null = null;
   // Kept once opened: starting a recording must not wait for the native engine to initialize again.
   let source: DictationAudioSourceController | null = null;
 
@@ -45,6 +48,8 @@ export function createDictationMicrophone(deps: {
       return;
     }
     holder = null;
+    releaseKeepAwake?.();
+    releaseKeepAwake = null;
     deps.onHolderChange(null);
   }
 
@@ -84,6 +89,24 @@ export function createDictationMicrophone(deps: {
       const activeSource = openSource();
       try {
         await activeSource.start();
+        if (holder === next) {
+          // A delayed cleanup must not release a newer recording's lock.
+          const tag = `paseo:dictation:${generateMessageId()}`;
+          const activation = activateKeepAwakeAsync(tag);
+          void activation.catch((error) => {
+            console.warn("[dictation] Failed to activate keep-awake:", error);
+          });
+          releaseKeepAwake = () => {
+            void activation
+              .then(
+                () => deactivateKeepAwake(tag),
+                () => undefined,
+              )
+              .catch((error) => {
+                console.warn("[dictation] Failed to deactivate keep-awake:", error);
+              });
+          };
+        }
       } catch (error) {
         if (holder === next) {
           await activeSource.stop({ discard: true }).catch(() => undefined);
