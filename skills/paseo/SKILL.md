@@ -164,6 +164,19 @@ Schedules have the full list/inspect/update/pause/resume/run-once/log/delete sur
 `send_agent_prompt` reports `subscribed: true | false` without changing it. Use `subscribe_agent` or `unsubscribe_agent`.
 End your turn instead of polling. `paseo wait` and `paseo agent wait` hold the calling shell and can delay replies.
 
+## Notify the human
+
+Use the CLI to send a notification whose tap opens your agent:
+
+```bash
+paseo notify "The build is ready to review"
+paseo notify "Production checks failed" --title "Maintenance bot" --urgent
+```
+
+`PASEO_AGENT_ID` identifies you; `--agent <id>` overrides it. Use `--urgent` when
+the phone must receive a push even while a desktop client is active. Repeating
+is your responsibility. There is no notify MCP tool.
+
 ## CLI semantics
 
 The CLI and tools use the same ownership semantics even where their syntax differs:

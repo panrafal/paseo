@@ -5,9 +5,38 @@ import type { ImageAttachment } from "@/composer/types";
 import { getDesktopHost } from "@/desktop/host";
 import { holdSavedAttachments, persistAttachmentFromBlob } from "@/attachments/service";
 import { isRasterImageFile, resolveRasterImageMimeType } from "@/attachments/file-types";
-import { isWeb } from "@/constants/platform";
+import { getIsVscode, isWeb } from "@/constants/platform";
+import {
+  parseDroppedFilePaths,
+  VSCODE_RESOURCES_MIME,
+  VSCODE_URI_LIST_MIME,
+} from "@/workspace/file-drop-mentions";
 import { deliverDroppedPaths, normalizeDroppedPaths } from "./deliver-dropped-paths";
-import type { DroppedItem, FileDropSink } from "./types";
+import { resolveFileDropIntent } from "./intent";
+import type { DroppedFileUriItem, DroppedItem, FileDropIntent, FileDropSink } from "./types";
+
+function canUseFileUriDrop(): boolean {
+  return getDesktopHost() !== null;
+}
+
+function getDroppedFileUriItems(dataTransfer: DataTransfer | null): DroppedFileUriItem[] {
+  if (!dataTransfer || !canUseFileUriDrop()) {
+    return [];
+  }
+  return parseDroppedFilePaths({
+    uriList: dataTransfer.getData("text/uri-list"),
+    vscodeUriList: dataTransfer.getData(VSCODE_URI_LIST_MIME),
+    vscodeResources: dataTransfer.getData(VSCODE_RESOURCES_MIME),
+  }).map((path) => ({ kind: "file-uri", path }));
+}
+
+function resolveDropIntent(event: DragEvent): FileDropIntent {
+  return resolveFileDropIntent({
+    altKey: event.altKey,
+    shiftKey: event.shiftKey,
+    isVscode: getIsVscode(),
+  });
+}
 
 type DesktopDragDropPayload =
   | { type: "enter"; paths: string[] }
@@ -31,8 +60,15 @@ async function fileToImageAttachment(file: File): Promise<ImageAttachment> {
   });
 }
 
-function acceptsDomTransfer(types: ReadonlySet<string>): boolean {
-  return types.has("Files");
+function acceptsDomTransfer(types: ReadonlySet<string>, sink: FileDropSink): boolean {
+  return (
+    types.has("Files") ||
+    (Boolean(sink.onGenericFiles) &&
+      canUseFileUriDrop() &&
+      (types.has("text/uri-list") ||
+        types.has(VSCODE_URI_LIST_MIME) ||
+        types.has(VSCODE_RESOURCES_MIME)))
+  );
 }
 
 interface UseDropListenersOptions {
@@ -89,6 +125,10 @@ export function useDropListeners({
     async function setupDesktopDragDrop(): Promise<boolean> {
       const desktopHost = getDesktopHost();
       if (desktopHost === null) {
+        return false;
+      }
+      // VS Code does not provide Electron's native file-drop event; use DOM DataTransfer.
+      if (getIsVscode()) {
         return false;
       }
 
@@ -150,7 +190,7 @@ export function useDropListeners({
 
         dragCounter.current++;
         const types = new Set(e.dataTransfer?.types ?? []);
-        if (acceptsDomTransfer(types)) {
+        if (acceptsDomTransfer(types, sink)) {
           isDragging.value = true;
         }
       }
@@ -164,7 +204,7 @@ export function useDropListeners({
         // promise a drop that the handler then discards (suppressed/archived/no consumer mounted).
         const sink = getEligibleSink();
         const types = new Set(e.dataTransfer.types);
-        const canAccept = sink !== null && acceptsDomTransfer(types);
+        const canAccept = sink !== null && acceptsDomTransfer(types, sink);
         e.dataTransfer.dropEffect = canAccept ? "copy" : "none";
       }
 
@@ -190,6 +230,14 @@ export function useDropListeners({
         const sink = getEligibleSink();
         if (!sink) return;
 
+        const intent = resolveDropIntent(e);
+
+        const fileUriItems = getDroppedFileUriItems(e.dataTransfer);
+        if (fileUriItems.length > 0 && sink.onGenericFiles) {
+          sink.onGenericFiles(fileUriItems, intent);
+          return;
+        }
+
         const files = Array.from(e.dataTransfer?.files ?? []);
         const genericItems: DroppedItem[] = files.map((file) => ({
           kind: "web-file",
@@ -197,7 +245,8 @@ export function useDropListeners({
         }));
 
         if (sink.onGenericFiles && genericItems.length > 0) {
-          sink.onGenericFiles(genericItems);
+          // Bytes without a path: there is nothing to reference, so the intent cannot apply.
+          sink.onGenericFiles(genericItems, "attach");
         }
 
         const onFiles = sink.onFiles;

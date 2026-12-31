@@ -704,7 +704,6 @@ describe("OmpUsageSource", () => {
     const ompDbPath = join(home, ".omp", "agent", "agent.db");
     const { mkdir } = await import("node:fs/promises");
     await mkdir(join(home, ".omp", "agent"), { recursive: true });
-    await mkdir(join(home, ".claude"), { recursive: true });
     await mkdir(join(home, ".codex"), { recursive: true });
 
     // Local OMP database holds both Anthropic and Codex OAuth credentials.
@@ -739,8 +738,14 @@ describe("OmpUsageSource", () => {
 
     // Native Claude Code and Codex CLI logins also exist on disk.
     await writeFile(
-      join(home, ".claude", ".credentials.json"),
-      JSON.stringify({ claudeAiOauth: { accessToken: "native-claude-token" } }),
+      join(home, ".claude.json"),
+      JSON.stringify({
+        oauthAccount: {
+          accountUuid: "native-claude-acct",
+          organizationUuid: "native-org",
+          emailAddress: "native@example.com",
+        },
+      }),
     );
     await writeFile(
       join(home, ".codex", "auth.json"),
@@ -761,26 +766,13 @@ describe("OmpUsageSource", () => {
 
     const ompSource = new OmpUsageSource();
     const lookup = { home, env: { HOME: home }, platform: "linux" as const };
-    const profileFetch: typeof fetch = async (_url, init) => {
-      const auth = new Headers(init?.headers).get("Authorization") ?? "";
-      if (auth.includes("omp-claude-token")) {
-        return Response.json({
-          account: { uuid: "omp-claude-acct", email: "omp-dup@example.com" },
-          organization: { uuid: "omp-org" },
-        });
-      }
-      return Response.json({
-        account: { uuid: "native-claude-acct", email: "native@example.com" },
-        organization: { uuid: "native-org" },
-      });
-    };
 
     const registry = new UsageSourceRegistry(Date.now, 300_000, { warn: () => {} });
     registry.register({
       id: "claude",
       label: "Claude",
-      providers: ["claude", "pi"],
-      discover: (scope: UsageScope) => discoverClaude(scope, lookup, profileFetch),
+      providers: ["claude"],
+      discover: (scope: UsageScope) => discoverClaude(scope, lookup),
       fetch: async () => ({ status: "available", windows: [] }),
     });
     registry.register({

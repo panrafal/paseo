@@ -206,7 +206,7 @@ type StoredWorkspace = Omit<
   metadata: Record<string, JsonValue>;
   waitingOn: number | null;
   heartbeatCount: number | null;
-  activityAt: null;
+  activityAt: string | null;
   scripts: WorkspaceScriptPayload[];
 };
 
@@ -478,7 +478,7 @@ function isStoredWorkspaceState(raw: Record<string, unknown>): boolean {
     WORKSPACE_STATUSES.has(raw.status) &&
     (raw.waitingOn === null || isNonNegativeInt(raw.waitingOn)) &&
     (raw.heartbeatCount === null || isNonNegativeInt(raw.heartbeatCount)) &&
-    raw.activityAt === null &&
+    isNullableString(raw.activityAt) &&
     isNullableString(raw.archivingAt) &&
     isNullableDiffStat(raw.diffStat) &&
     Array.isArray(raw.scripts) &&
@@ -1005,7 +1005,7 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
     statusEnteredAt: workspace.statusEnteredAt?.toISOString() ?? null,
     waitingOn: workspace.waitingOn ?? null,
     heartbeatCount: workspace.heartbeatCount ?? null,
-    activityAt: null,
+    activityAt: workspace.activityAt ?? null,
     archivingAt: workspace.archivingAt,
     diffStat: workspace.diffStat,
     scripts: workspace.scripts.map((script) => ({

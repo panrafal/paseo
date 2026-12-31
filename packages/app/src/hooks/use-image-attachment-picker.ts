@@ -2,7 +2,7 @@ import { useCallback, useRef } from "react";
 import { Alert, Linking } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTranslation } from "react-i18next";
-import { getDesktopHost, isElectronRuntime } from "@/desktop/host";
+import { getDesktopHost } from "@/desktop/host";
 import {
   normalizePickedImageAssets,
   pickImagesWithDesktopDialog,
@@ -69,8 +69,9 @@ export function useImageAttachmentPicker(): UseImageAttachmentPickerResult {
   const pickImages = useCallback(
     () =>
       pickOneAtATime(async () => {
-        if (isWeb && isElectronRuntime()) {
-          const selectedImages = await pickImagesWithDesktopDialog(getDesktopHost()?.dialog);
+        const desktopDialog = isWeb ? getDesktopHost()?.dialog : null;
+        if (desktopDialog?.open) {
+          const selectedImages = await pickImagesWithDesktopDialog(desktopDialog);
           if (selectedImages.length === 0) {
             return null;
           }

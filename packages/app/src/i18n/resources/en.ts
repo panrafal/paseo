@@ -939,6 +939,7 @@ export const en = {
         agentArchived: "Agent archived",
         agentsArchivedCount: "{{count}} agents archived",
         undoArchive: "Undo",
+        failedToSaveClosePreference: "Couldn't save your terminal close preference",
       },
       confirmations: {
         close: "Close",
@@ -954,6 +955,8 @@ export const en = {
           "{{count}} tabs have unsaved changes. Closing will discard those drafts.",
         closeTerminalTitle: "Close terminal?",
         closeTerminalMessage: "Running processes in this terminal will stop.",
+        rememberChoice: "Remember this choice",
+        closeAndDontAskAgain: "Close and don't ask again",
         archiveRunningAgentTitle: "Archive running agent?",
         archiveRunningAgentMessage:
           "This agent is still running. Archiving it will stop the agent and close the tab.",
@@ -1082,6 +1085,15 @@ export const en = {
           pending: "Publishing...",
           success: "Published",
         },
+        resetToUpstream: {
+          label: "Reset to origin",
+          pending: "Resetting...",
+          success: "Reset to origin",
+          confirmTitle: "Reset to origin?",
+          confirmMessage:
+            "This branch and its upstream have both changed. Resetting discards your local commits and any uncommitted changes, and makes this branch match its upstream.",
+          confirm: "Reset",
+        },
         forcePush: {
           label: "Force Push",
           pending: "Pushing...",
@@ -1185,6 +1197,7 @@ export const en = {
         toasts: {
           failedFetch: "Failed to fetch",
           failedSync: "Failed to sync",
+          failedResetToUpstream: "Failed to reset to origin",
           failedForcePush: "Failed to force push",
           failedCommitAndPush: "Failed to commit and push",
           failedCommitPushAndCreatePr: "Failed to commit, push and create PR",
@@ -1305,6 +1318,10 @@ export const en = {
         openIn: "Open workspace in {{target}}",
         openFileIn: "Open {{fileName}} in {{target}}",
         failedOpen: "Failed to open workspace",
+        failedOpenFile: "Failed to open file",
+        setUp: "Set up…",
+        setUpRemoteHost: "Set up opening this host in an editor",
+        setUpToast: "To open {{host}} in an editor, set its SSH host under Open in editor.",
       },
       pr: {
         actions: {
@@ -1428,6 +1445,7 @@ export const en = {
     },
   },
   workspaceLabels: {
+    staleSelection: "Some selected labels no longer exist. Remove them to continue.",
     title: "Labels",
     unlabelled: "Unlabelled",
     create: "Create label",
@@ -2006,6 +2024,11 @@ export const en = {
     errorTitle: "Couldn't start Paseo",
     errorDescription:
       "The local daemon didn't start. Check the logs below, or report the issue on GitHub with these logs.",
+    status: {
+      connecting: "Connecting to the Paseo daemon…",
+      loadingWorkspaces: "Loading your workspaces…",
+      opening: "Opening this folder in Paseo…",
+    },
     logs: {
       loading: "Loading daemon logs...",
       unavailable: "No daemon logs available.",
@@ -2961,6 +2984,7 @@ export const en = {
           markdown: "Markdown",
           html: "HTML",
           image: "Image",
+          video: "Video",
           source: "Source",
         },
       },
@@ -2968,6 +2992,8 @@ export const en = {
       loading: "Loading file...",
       noPreview: "No preview available",
       binaryPreviewUnavailable: "Binary preview unavailable",
+      videoPlaybackFailed:
+        "Unable to play this video. The file may be damaged or its format may not be supported on this device.",
       tooLargeToDisplay: "This file is too large to display",
       documentUnsupported: "{{type}} files can't be shown on this device",
       failedToLoad: "Failed to load file",
@@ -3661,6 +3687,10 @@ export const en = {
         description: "Lines kept in the built-in terminal buffer",
         accessibilityLabel: "Terminal scrollback lines",
       },
+      confirmTerminalClose: {
+        label: "Confirm closing terminals",
+        description: "Ask before closing a terminal tab",
+      },
       autoExpandReasoning: {
         label: "Always expand reasoning",
         description: "Show agent thinking and chain-of-thought blocks fully expanded by default",
@@ -3915,6 +3945,8 @@ export const en = {
         closePane: "Close pane",
         newTerminal: "New terminal",
         searchFiles: "Search files",
+        historyBack: "History back",
+        historyForward: "History forward",
         toggleCommandCenter: "Toggle command center",
         showArchived: "Show archived",
         showKeyboardShortcuts: "Show keyboard shortcuts",
@@ -4018,6 +4050,22 @@ export const en = {
         },
         preview: {
           workspaceName: "my-workspace",
+        },
+      },
+      openInEditor: {
+        title: "Open in editor",
+        info: "Open in editor launches the editor installed on this computer. When the daemon runs on another machine, the editor reaches it over SSH — VS Code and Cursor through Remote-SSH, Zed through an ssh:// URL.",
+        sshHost: {
+          label: "SSH host",
+          hint: "Lets editors on this computer open this host's files over SSH",
+          notSet: "Not set",
+          editLabel: "Edit the SSH host",
+          modalTitle: "SSH host",
+          modalHint:
+            "Normally an alias from your ~/.ssh/config, such as my-dev-host. Leave empty to turn this off.",
+          placeholder: "my-dev-host",
+          save: "Save",
+          invalid: "Use a single SSH host, with no spaces or slashes.",
         },
       },
       notFound: "Host not found",

@@ -5,6 +5,7 @@ import {
   ComposerEditingScope,
   WorkspaceComposerEditingSessionsProvider,
 } from "@/composer/editing-session";
+import { resolveNewWorkspaceRouteParams } from "@/navigation/new-workspace-route-params";
 import { NewWorkspaceScreen } from "@/screens/new-workspace-screen";
 import { buildNewWorkspaceDraftKey } from "@/stores/draft-keys";
 
@@ -20,14 +21,18 @@ export default function NewWorkspaceRoute() {
     draftId?: string;
     noProject?: string;
     launch?: string;
+    q?: string;
   }>();
-  const serverId = typeof params.serverId === "string" ? params.serverId : "";
-  const sourceDirectory = typeof params.dir === "string" ? params.dir : undefined;
-  const displayName = typeof params.name === "string" ? params.name : undefined;
-  const projectId = typeof params.projectId === "string" ? params.projectId : undefined;
-  const draftId = typeof params.draftId === "string" ? params.draftId : undefined;
-  const noProject = params.noProject === "1";
-  const launch = typeof params.launch === "string" ? params.launch : undefined;
+  const {
+    serverId,
+    sourceDirectory,
+    displayName,
+    projectId,
+    draftId,
+    noProject,
+    launch,
+    initialPrompt,
+  } = resolveNewWorkspaceRouteParams(params);
   const screenKey = JSON.stringify([
     serverId,
     sourceDirectory ?? null,
@@ -36,6 +41,7 @@ export default function NewWorkspaceRoute() {
     draftId ?? null,
     noProject,
     launch ?? null,
+    initialPrompt ?? null,
   ]);
 
   // The shell remounts this route when the viewport crosses the compact breakpoint;
@@ -59,6 +65,7 @@ export default function NewWorkspaceRoute() {
             draftId={draftId}
             noProject={noProject}
             launch={launch}
+            initialPrompt={initialPrompt}
           />
         </ComposerEditingScope>
       </WorkspaceComposerEditingSessionsProvider>

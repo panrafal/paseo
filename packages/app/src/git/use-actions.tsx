@@ -29,6 +29,7 @@ import {
 import { deriveMergeCapability } from "@/git/merge-capability";
 import type { CheckoutPrMergeMethod } from "@getpaseo/protocol/messages";
 import { openForgeUrl } from "@/git/open-forge-url";
+import { confirmDialog } from "@/utils/confirm-dialog";
 import { useToast } from "@/contexts/toast-context";
 import { useSessionStore } from "@/stores/session-store";
 import { useHostFeature } from "@/runtime/host-features";
@@ -239,6 +240,8 @@ export function useGitActions({ serverId, cwd }: UseGitActionsInput): UseGitActi
   const isBusy = useCheckoutGitActionsStore((s) => s.isBusy({ serverId, cwd }));
   // COMPAT(checkoutRemoteOps): added in v0.23.0, remove gate after 2027-06-28.
   const supportsRemoteOps = useHostFeature(serverId, "checkoutRemoteOps");
+  // COMPAT(checkoutDivergedSync): added in v0.19.0, remove gate after 2027-06-03.
+  const supportsResetToUpstream = useHostFeature(serverId, "checkoutDivergedSync");
   const githubAutoMergeActionsEnabled = useSessionStore(
     (s) =>
       s.sessions[serverId]?.serverInfo?.features?.checkoutForgeSetAutoMerge === true ||
@@ -305,6 +308,25 @@ export function useGitActions({ serverId, cwd }: UseGitActionsInput): UseGitActi
       pullRebase: () =>
         report(store.pullRebase(target), toasts("pullRebase.success", "failedPull")),
       push: () => report(store.push(target), toasts(pushSuccessKey, "failedPush")),
+      resetToUpstream: () => {
+        void (async () => {
+          const confirmed = await confirmDialog({
+            title: t("workspace.git.actions.resetToUpstream.confirmTitle"),
+            message: t("workspace.git.actions.resetToUpstream.confirmMessage"),
+            confirmLabel: t("workspace.git.actions.resetToUpstream.confirm"),
+            cancelLabel: t("common.actions.cancel"),
+            destructive: true,
+          });
+          if (confirmed) {
+            report(
+              store.resetToUpstream(target),
+              toasts("resetToUpstream.success", "failedResetToUpstream"),
+            );
+          }
+        })().catch((error) =>
+          reportError(error, t("workspace.git.actions.toasts.failedResetToUpstream")),
+        );
+      },
       forcePush: () =>
         report(store.forcePush(target), toasts("forcePush.success", "failedForcePush")),
       sync: () => report(store.sync(target), toasts("sync.success", "failedSync")),
@@ -373,7 +395,7 @@ export function useGitActions({ serverId, cwd }: UseGitActionsInput): UseGitActi
       commit: operation("commit", GIT_ACTION_ICONS.commit, handlers.commit),
       "commit-and-push": operation(
         "commit-and-push",
-        GIT_ACTION_ICONS.commit,
+        GIT_ACTION_ICONS.commitAndPush,
         handlers.commitAndPush,
       ),
       "commit-push-and-create-pr": operation(
@@ -385,6 +407,11 @@ export function useGitActions({ serverId, cwd }: UseGitActionsInput): UseGitActi
       pull: operation("pull", GIT_ACTION_ICONS.pull, handlers.pull),
       "pull-rebase": operation("pull-rebase", GIT_ACTION_ICONS.pull, handlers.pullRebase),
       push: operation("push", pushIcon, handlers.push),
+      "reset-to-upstream": operation(
+        "reset-to-upstream",
+        GIT_ACTION_ICONS.resetToUpstream,
+        handlers.resetToUpstream,
+      ),
       "force-push": operation("force-push", GIT_ACTION_ICONS.push, handlers.forcePush),
       sync: operation("sync", GIT_ACTION_ICONS.sync, handlers.sync),
       "create-pr": operation("create-pr", prIcon, handlers.createPr),
@@ -432,6 +459,7 @@ export function useGitActions({ serverId, cwd }: UseGitActionsInput): UseGitActi
       changeRequestContext: presentation.changeRequestContext,
       githubAutoMergeActionsEnabled,
       supportsRemoteOps,
+      supportsResetToUpstream,
       ...readPullRequestFacts(prStatus),
       baseRefAvailable: Boolean(baseRef),
       baseRefLabel,
@@ -450,6 +478,7 @@ export function useGitActions({ serverId, cwd }: UseGitActionsInput): UseGitActi
     runtime,
     shipDefault,
     supportsRemoteOps,
+    supportsResetToUpstream,
   ]);
 
   return { gitActions, isGit };

@@ -164,6 +164,19 @@ ws_id=$(paseo workspace create \
 paseo run --provider codex --workspace "$ws_id" "simplify OAuth token validation and run focused tests"
 ```
 
+### Filter workspace and agent listings
+
+Use [`paseo workspace ls`](/docs/reference/cli#paseo-workspace) to see workspace labels and pull requests. Repeat `--label` to require every named label. Workspace label names match case-insensitively.
+
+```bash
+paseo workspace ls --label blocked
+paseo workspace ls --background --label blocked --label "Needs review" --json
+paseo ls --label team=api
+paseo ls -a -g --json
+```
+
+Workspace JSON and YAML output include the branch and pull request details, including the URL, title, checks status, and review decision. [Agent listings](/docs/reference/cli#paseo-ls) include agent labels in JSON and YAML output.
+
 ### Target a remote host over SSH
 
 Target a remote [`paseo daemon`](/docs/reference/cli#paseo-daemon) directly over SSH, or register it as a persistent connected host on your local daemon with [`paseo host`](/docs/reference/cli#paseo-host):

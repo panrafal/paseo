@@ -3,6 +3,8 @@ import pino from "pino";
 
 import { SherpaOnnxParakeetSTT } from "./sherpa-parakeet-stt.js";
 import type { SherpaParakeetEngine, SherpaParakeetSttConfig } from "./sherpa-parakeet-stt.js";
+import { SHERPA_ONNX_MODEL_CATALOG } from "./model-catalog.js";
+import { SherpaOfflineRecognizerEngine } from "./sherpa-offline-recognizer.js";
 import type { TranscriptionResult } from "../../../speech-provider.js";
 
 function createDeferred<T>() {
@@ -99,6 +101,52 @@ describe("SherpaOnnxParakeetSTT session", () => {
     });
 
     expect(session.preferredAutoCommitSeconds).toBe(15);
+  });
+
+  it("decodes a committed segment with one second of trailing silence", async () => {
+    const decoded: Float32Array[] = [];
+    class OfflineRecognizer {
+      createStream() {
+        return {
+          samples: new Float32Array(),
+          acceptWaveform({ samples }: { samples: Float32Array }) {
+            this.samples = samples;
+          },
+        };
+      }
+      decode(stream: { samples: Float32Array }) {
+        decoded.push(stream.samples);
+      }
+      getResult() {
+        return { text: "last word" };
+      }
+    }
+
+    const logger = pino({ level: "silent" });
+    const engine = new SherpaOfflineRecognizerEngine(
+      {
+        modelDir: "models",
+        engine: SHERPA_ONNX_MODEL_CATALOG["parakeet-tdt-0.6b-v2-int8"].engine,
+        fileExists: () => true,
+        loadNative: () => ({ OfflineRecognizer }),
+      },
+      logger,
+    );
+    const provider = new SherpaOnnxParakeetSTT({ engine }, logger);
+    const session = provider.createSession({ logger, language: "en" });
+    const final = Promise.withResolvers<void>();
+    session.on("transcript", ({ isFinal }) => {
+      if (isFinal) final.resolve();
+    });
+    await session.connect();
+    session.appendPcm16(Buffer.from(Int16Array.of(24000).buffer));
+    session.commit();
+    await final.promise;
+
+    expect(decoded).toHaveLength(1);
+    expect(decoded[0]).toHaveLength(1 + engine.sampleRate);
+    expect(decoded[0][0]).toBeGreaterThan(0.4);
+    expect(decoded[0].subarray(1).every((sample) => sample === 0)).toBe(true);
   });
 
   it("applies shared peak-gain normalization once in transcribeAudio", async () => {

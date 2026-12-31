@@ -338,6 +338,12 @@ export function createPluginWorker(options: {
     );
   }
 
+  function isOptionalDuration(value: unknown): boolean {
+    return (
+      value === undefined || (typeof value === "number" && Number.isFinite(value) && value > 0)
+    );
+  }
+
   function registerUsageSource(source: UsageSourceRegistration): void {
     const id = source.id.trim();
     if (
@@ -350,10 +356,8 @@ export function createPluginWorker(options: {
       (source.refresh !== undefined &&
         source.refresh !== "automatic" &&
         source.refresh !== "manual") ||
-      (source.cacheTtlMs !== undefined &&
-        (typeof source.cacheTtlMs !== "number" ||
-          !Number.isFinite(source.cacheTtlMs) ||
-          source.cacheTtlMs <= 0)) ||
+      !isOptionalDuration(source.cacheTtlMs) ||
+      !isOptionalDuration(source.observationTtlMs) ||
       !isOptionalStringList(source.providers) ||
       !isOptionalStringList(source.locatorEnvKeys)
     ) {
@@ -843,6 +847,7 @@ export function createPluginWorker(options: {
           locatorEnvKeys: source.locatorEnvKeys?.map((key) => key.trim()),
           refresh: source.refresh,
           cacheTtlMs: source.cacheTtlMs,
+          observationTtlMs: source.observationTtlMs,
           icon: source.icon
             ? await readPluginProviderIcon(message.pluginDirectory, source.icon)
             : undefined,

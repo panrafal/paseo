@@ -20,6 +20,7 @@ import {
   useHosts,
 } from "@/runtime/host-runtime";
 import { HostAppearanceSection } from "@/screens/settings/host-appearance-section";
+import { HostOpenInEditorSection } from "@/screens/settings/host-open-in-editor-section";
 import { HostConnectionError } from "@/screens/settings/host-page";
 import { HOST_REMOVAL_COPY, useHostRemovalConfirmation } from "@/screens/settings/host-removal";
 import { settingsStyles } from "@/styles/settings";
@@ -420,6 +421,7 @@ export function HostConnectionPage({
       <HostConnectionError serverId={serverId} />
       <HostRoutesSection host={host} isLocalHost={isLocalDaemon} onAddHost={onAddHost} />
       <HostAppearanceSection host={host} />
+      <HostOpenInEditorSection serverId={serverId} isLocalDaemon={isLocalDaemon} />
       <RemoveHostSection host={host} isLocalDaemon={isLocalDaemon} onRemoved={onHostRemoved} />
     </View>
   );

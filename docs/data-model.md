@@ -40,6 +40,8 @@ Durable subscriber-to-target edges in `paseo.db` are unique per `(subscriber_age
 - **Skill selection:** `agents.skills.selection` does not persist installed state; installed state is derived from disk.
 - **Workspace label compound commit:** `workspace-labels.transaction.json` flipping to committed is the durable commit point. Recovery rolls back prepared-only transactions and never reapplies stale after-images over later mutations. If state is uncertain live, writes freeze with `workspace_label_storage_uncertain` until restart.
 
+- **Scheduled workspace labels:** Schedules reference canonical host catalog names. Renames and deletions rewrite schedule references after the catalog commit, outside the transaction journal. A crash between those steps can leave dangling names, which runs skip when resolving against the current catalog.
+
 ## Client stores
 
 ### Replica row store

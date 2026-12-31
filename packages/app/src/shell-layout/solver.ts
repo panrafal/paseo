@@ -414,9 +414,13 @@ function resolveLeadingFooter(input: {
  * Produces exact region placements, widths, partitioned insets, chrome variants,
  * tab-rail widths, and footer action splits in one pass before first paint.
  */
-export function solveShellLayout(viewport: ViewportSnapshot, intent: ShellIntent): ShellLayout {
+export function solveShellLayout(
+  viewport: ViewportSnapshot,
+  intent: ShellIntent,
+  isVscode = false,
+): ShellLayout {
   const contentArea = resolveContentArea(viewport);
-  const canDockSidebars = !isPhoneShell(viewport);
+  const canDockSidebars = !isPhoneShell(viewport, isVscode);
   const windowLayout = toWindowLayout(viewport);
   const { usableWidth, surfaceTopInset, regionHeight } = resolveSurfaceGeometry({
     viewport,

@@ -119,7 +119,7 @@ function resolveScheduleTarget(args: {
     throw {
       code: "INVALID_TARGET",
       message:
-        "--provider/--mode/--thinking/--archive-on-finish can only be used with a new-agent target",
+        "--provider/--mode/--thinking/--archive-on-finish/--workspace-label can only be used with a new-agent target",
       details: "Use --target new-agent or omit --target to create a new agent schedule",
     } satisfies CommandError;
   }
@@ -150,6 +150,7 @@ export function parseScheduleCreateInput(options: {
   provider?: string;
   mode?: string;
   thinking?: string;
+  workspaceLabel?: string[];
   cwd?: string;
   archiveOnFinish?: boolean;
   host?: string;
@@ -194,11 +195,13 @@ export function parseScheduleCreateInput(options: {
       message: "--thinking cannot be empty",
     } satisfies CommandError;
   }
-  const hasExplicitNewAgentOption =
-    options.provider !== undefined ||
-    options.mode !== undefined ||
-    options.thinking !== undefined ||
-    options.archiveOnFinish !== undefined;
+  const hasExplicitNewAgentOption = [
+    options.provider,
+    options.mode,
+    options.thinking,
+    options.archiveOnFinish,
+    options.workspaceLabel,
+  ].some((value) => value !== undefined);
   const createNewAgentTarget = (): ScheduleTarget => {
     const resolvedProviderModel = resolveProviderAndModel({
       provider: options.provider,
@@ -214,6 +217,9 @@ export function parseScheduleCreateInput(options: {
         ...(thinkingOptionId ? { thinkingOptionId } : {}),
         ...(options.archiveOnFinish !== undefined
           ? { archiveOnFinish: options.archiveOnFinish }
+          : {}),
+        ...(options.workspaceLabel !== undefined
+          ? { workspaceLabels: options.workspaceLabel }
           : {}),
       },
     };
@@ -251,6 +257,8 @@ function resolveRunOnCreate(
 
 export interface ScheduleUpdateOptionsInput {
   daemonTarget: import("../../utils/daemon-target.js").DaemonTarget;
+  workspaceLabel?: string[];
+  clearWorkspaceLabels?: boolean;
   id: string;
   every?: string;
   cron?: string;
@@ -455,6 +463,14 @@ function buildNewAgentConfigPatch(
   if (options.archiveOnFinish !== undefined) {
     patch.archiveOnFinish = options.archiveOnFinish;
   }
+  if (options.workspaceLabel !== undefined && options.clearWorkspaceLabels) {
+    throw {
+      code: "CONFLICTING_WORKSPACE_LABELS",
+      message: "Use either --workspace-label or --clear-workspace-labels, not both",
+    } satisfies CommandError;
+  }
+  if (options.workspaceLabel !== undefined) patch.workspaceLabels = options.workspaceLabel;
+  if (options.clearWorkspaceLabels) patch.workspaceLabels = [];
   return Object.keys(patch).length > 0 ? patch : undefined;
 }
 

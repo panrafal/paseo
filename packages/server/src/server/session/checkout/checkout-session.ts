@@ -55,6 +55,7 @@ import {
   pushCurrentBranch,
   popStash,
   pushStash,
+  resetCurrentBranchToUpstream,
   listCheckoutCommits,
 } from "../../../utils/checkout-git.js";
 import { resolveManagedWorkspaceScopeAsync } from "../../../utils/managed-workspace.js";
@@ -752,6 +753,28 @@ export class CheckoutSession {
     } catch (error) {
       this.host.emit({
         type: "checkout.discard_changes.response",
+        payload: { cwd, success: false, error: toCheckoutError(error), requestId },
+      });
+    }
+  }
+
+  async handleCheckoutResetToUpstreamRequest(
+    msg: Extract<SessionInboundMessage, { type: "checkout.reset_to_upstream.request" }>,
+  ): Promise<void> {
+    const { cwd, requestId } = msg;
+    try {
+      await this.ensureCheckoutGitRepository(cwd);
+      const context = await this.checkoutContextForCwd(cwd);
+      await resetCurrentBranchToUpstream(cwd, context);
+      await this.gitMutation.notifyGitMutation(cwd, "reset-to-upstream", { invalidateForge: true });
+      await this.scheduleDiffRefresh(cwd);
+      this.host.emit({
+        type: "checkout.reset_to_upstream.response",
+        payload: { cwd, success: true, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.reset_to_upstream.response",
         payload: { cwd, success: false, error: toCheckoutError(error), requestId },
       });
     }
